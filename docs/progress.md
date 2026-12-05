@@ -23,3 +23,6 @@ Web 資產與容器建置待驗證；原始官方 React／TypeScript 骨架暫�
 
 ## STD-S005 跨專案管理盤點
 共用規範採 0.2.1 待審快照，Office 顯示版本化目標、M0～M6 與任務依賴。正式後續任務已登記於本 Repo docs/ai；本輪未展開產品業務功能，未合併或部署。實際 Git／版本／此 HEAD 的 CI 以 Portal workspace-management/repository-audit.json 的盤點時間與 SHA 為準，快照不是即時連線。
+
+## ERP-S003 需求細化（未開始產品實作）
+最小入庫提案與十個正常／異常驗收情境已整理於 docs/requirements/ERP-S003-stock-in.md；單倉、整數數量、重送、權限、併發與回滾均為待確認需求。STD-S005／OFF-S005 仍待人工驗收；未修改產品程式、Migration 或正式框架。

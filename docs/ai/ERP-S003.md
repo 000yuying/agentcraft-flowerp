@@ -12,3 +12,5 @@
 執行、Commit、PR 與人工核准尚未產生者保持空白，不把角色分工當成多位真人審查。
 
 狀態與依賴的規劃來源為 Portal workspace-management/portfolio.json；工程事實以本 Repo Commit、測試與 PR 為準。
+
+本輪只完成最小入庫需求、冪等／併發／回滾驗收案例與設計比較提案，見 ../requirements/ERP-S003-stock-in.md。未修改後端、前端或 Migration；待前置驗收及人工確認需求。
