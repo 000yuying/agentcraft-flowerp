@@ -1,0 +1,126 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FlowERP 入庫 API",
+    "version": "0.1.0",
+    "description": "ERP-S003 開發中契約；人工驗收待辦。 錯誤沿用官方框架 JSON message／驗證 errors；API Token 僅儲存 SHA-256 雜湊，簽發與撤銷流程仍在開發。"
+  },
+  "servers": [
+    {
+      "url": "http://127.0.0.1:8011"
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/products": {
+      "get": {
+        "summary": "查詢商品與後端權威庫存",
+        "responses": {
+          "200": {
+            "description": "成功；庫存以十進位字串回傳"
+          },
+          "401": {
+            "description": "未登入或憑證無效"
+          },
+          "403": {
+            "description": "沒有入庫權限"
+          },
+          "404": {
+            "description": "商品不存在"
+          },
+          "409": {
+            "description": "同操作者的冪等鍵內容衝突"
+          },
+          "422": {
+            "description": "輸入不符合規則"
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節"
+          }
+        }
+      }
+    },
+    "/api/receipts": {
+      "post": {
+        "summary": "建立或重送入庫",
+        "responses": {
+          "200": {
+            "description": "成功；庫存以十進位字串回傳"
+          },
+          "401": {
+            "description": "未登入或憑證無效"
+          },
+          "403": {
+            "description": "沒有入庫權限"
+          },
+          "404": {
+            "description": "商品不存在"
+          },
+          "409": {
+            "description": "同操作者的冪等鍵內容衝突"
+          },
+          "422": {
+            "description": "輸入不符合規則"
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節"
+          }
+        },
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptInput"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    },
+    "schemas": {
+      "ReceiptInput": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "quantity"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          }
+        }
+      }
+    }
+  }
+}

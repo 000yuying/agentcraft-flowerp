@@ -30,3 +30,10 @@ Web 資產與容器建置待驗證；原始官方 React／TypeScript 骨架暫�
 ERP-S003 目標接續：補齊可審閱的權限、數量上限與重送保留規則建議；等待本人決定，產品程式仍未開始。
 
 ERP-S003 已依使用者授權先行開發，人工驗收保留待辦。新增純入庫數量與庫存規則，涵蓋正常入庫、數量上下限、負庫存及 int64 溢位；8 個測試案例通過。完整 API、交易、冪等、Vue 及效能量測尚未完成。
+
+ERP-S003 接續實作：新增商品／入庫紀錄及角色欄位 Migration，與入庫交易 Action：角色查核、同操作者冪等鍵鎖、重送比對、商品列鎖及庫存更新。Action／Migration 編譯及既有純規則測試通過；尚未執行 Migration 或 PostgreSQL 整合測試，API／Vue 未完成。
+工具鏈 Go 1.27.4；沿用 /tmp/agentcraft-go-modcache 的官方 v0.2.0 文件。postman status 不受目前 CLI 支援；產品 API 契約仍待建立。新交易與 Migration 尚未提交，下一輪先做真實 PostgreSQL 測試。
+
+## ERP-S003 資料庫及 API 驗證
+入庫 Migration、交易 Action、商品與入庫 API 已實作；3 項 PostgreSQL 交易整合與 3 項 HTTP 測試通過，完整 go test ./... 通過。已驗證授權、同內容重送、不同內容衝突、小數／零識別值與寫入失敗回滾；登入／Token 簽發撤銷、真實多連線併發、Vue、E2E 與效能基準仍未完成。
+本機 PostgreSQL 5440 僅作隔離測試；未將 Migration 套用到既有開發資料庫。測試重現並修正 ORM 欄位對應；錯誤回應沿用框架格式，庫存使用十進位字串避免前端精度遺失。交易期限為五秒，後續以實際量測評估。API 契約位於 docs/api/openapi.json。

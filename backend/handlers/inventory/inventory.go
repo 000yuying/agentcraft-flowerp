@@ -1,0 +1,83 @@
+package inventory
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+
+	"app/actions"
+	"app/models"
+	stock "app/support/inventory"
+	"go.laravel.com/auth"
+	"go.laravel.com/db"
+	"go.laravel.com/model"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+	"go.laravel.com/web"
+)
+
+func User(r *web.Request) (*models.User, error) {
+	token := r.BearerToken()
+	if len(token) < 32 || len(token) > 256 {
+		return nil, nil
+	}
+	sum := sha256.Sum256([]byte(token))
+	user, err := model.Query[models.User]().Where("api_token_hash", "=", hex.EncodeToString(sum[:])).First(r)
+	return auth.Found(&user, err)
+}
+
+func Products(r *web.Request) *web.Response {
+	type product struct {
+		ID    int64  `json:"id"`
+		SKU   string `json:"sku"`
+		Name  string `json:"name"`
+		Stock int64  `json:"stock,string"`
+	}
+	rows, err := db.Select[product](r, "select id,sku,name,stock from products order by id limit 100")
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"data": rows})
+}
+
+type ReceiptInput struct {
+	ProductID int64 `json:"product_id"`
+	Quantity  int64 `json:"quantity"`
+}
+
+func (f *ReceiptInput) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.ProductID, rule.Required, rule.Min(1)),
+		rule.Field(&f.Quantity, rule.Required, rule.Min(1), rule.Max(stock.MaxReceiptQuantity)),
+	)
+}
+
+func Store(r *web.Request) *web.Response {
+	form, err := r.Validate[ReceiptInput]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	receipt, err := actions.ReceiveStock(r, models.CurrentUser(r).ID, form.ProductID, form.Quantity, r.Header.Get("Idempotency-Key"))
+	if err == nil {
+		return web.JSON(map[string]any{"data": receipt})
+	}
+	status, code := 500, "internal_error"
+	switch {
+	case errors.Is(err, actions.ErrReceiptForbidden):
+		status, code = 403, "receipt_forbidden"
+	case errors.Is(err, actions.ErrReceiptConflict):
+		status, code = 409, "idempotency_conflict"
+	case errors.Is(err, actions.ErrReceiptKey), errors.Is(err, stock.ErrInvalidQuantity):
+		status, code = 422, "invalid_receipt"
+	case errors.Is(err, stock.ErrStockOverflow), errors.Is(err, stock.ErrInvalidStock):
+		status, code = 409, "stock_limit"
+	default:
+		if web.StatusOf(err) == 404 {
+			status, code = 404, "product_not_found"
+		}
+	}
+	if status == 500 {
+		return web.Fail(err)
+	}
+	return web.Abortf(status, "%s", code)
+}
