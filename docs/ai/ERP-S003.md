@@ -14,3 +14,5 @@
 狀態與依賴的規劃來源為 Portal workspace-management/portfolio.json；工程事實以本 Repo Commit、測試與 PR 為準。
 
 本輪只完成最小入庫需求、冪等／併發／回滾驗收案例與設計比較提案，見 ../requirements/ERP-S003-stock-in.md。未修改後端、前端或 Migration；待前置驗收及人工確認需求。
+
+目標接續：最小需求提案補上權限、單次 1～1,000,000 整數上限與永久保留冪等鍵的建議，均尚待本人確認。P0 前置及產品需求尚未核准，沒有開始 API、Migration 或 Vue 實作。
