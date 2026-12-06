@@ -37,3 +37,8 @@ ERP-S003 接續實作：新增商品／入庫紀錄及角色欄位 Migration，�
 ## ERP-S003 資料庫及 API 驗證
 入庫 Migration、交易 Action、商品與入庫 API 已實作；3 項 PostgreSQL 交易整合與 3 項 HTTP 測試通過，完整 go test ./... 通過。已驗證授權、同內容重送、不同內容衝突、小數／零識別值與寫入失敗回滾；登入／Token 簽發撤銷、真實多連線併發、Vue、E2E 與效能基準仍未完成。
 本機 PostgreSQL 5440 僅作隔離測試；未將 Migration 套用到既有開發資料庫。測試重現並修正 ORM 欄位對應；錯誤回應沿用框架格式，庫存使用十進位字串避免前端精度遺失。交易期限為五秒，後續以實際量測評估。API 契約位於 docs/api/openapi.json。
+
+## ERP-S003 本輪可操作流程
+Vue 入庫、operator／viewer 登入、Token 輪替／到期／撤銷、原鍵重試與合成商品 CLI 已整合。完整 Go 測試、vet、Vue 建置、6 項真實桌面手機 E2E 及四連線 race 驗證通過；交付服務 8035 /inventory 供人工驗收，尚未核准或部署。詳細重跑與限制見 docs/ai/ERP-S003.md。
+
+續作補上登入失效後返回登入與保留原鍵重試，8 項桌面／手機 E2E 重跑通過；完整 Go／vet／建置／四連線 race 及暫存區 Gitleaks 檢查通過。8035 本機驗收服務已啟動並確認 HTTP 200，人工驗收仍待本人操作。

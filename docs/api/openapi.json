@@ -3,7 +3,7 @@
   "info": {
     "title": "FlowERP 入庫 API",
     "version": "0.1.0",
-    "description": "ERP-S003 開發中契約；人工驗收待辦。 錯誤沿用官方框架 JSON message／驗證 errors；API Token 僅儲存 SHA-256 雜湊，簽發與撤銷流程仍在開發。"
+    "description": "ERP-S003 開發中契約；人工驗收待辦。登入發出一小時有效 Token；每位使用者保留一組，重新登入撤銷舊 Token，登出撤銷目前 Token。資料庫僅保存 SHA-256 雜湊。"
   },
   "servers": [
     {
@@ -90,6 +90,61 @@
                 "$ref": "#/components/schemas/ReceiptInput"
               }
             }
+          }
+        }
+      }
+    },
+    "/api/session": {
+      "post": {
+        "summary": "登入並輪替 Token",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email"
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 1024
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "token、expires_at 與 user（id、name、role）；Cache-Control: no-store"
+          },
+          "401": {
+            "description": "帳密錯誤"
+          },
+          "422": {
+            "description": "輸入格式錯誤"
+          },
+          "429": {
+            "description": "登入限流：每分鐘五次，回傳 Retry-After"
+          }
+        }
+      },
+      "delete": {
+        "summary": "登出並撤銷 Token",
+        "responses": {
+          "200": {
+            "description": "logged_out: true；Cache-Control: no-store"
+          },
+          "401": {
+            "description": "Token 無效、過期或已撤銷"
           }
         }
       }

@@ -26,3 +26,19 @@ ERP-S003 接續實作：新增商品／入庫紀錄及角色欄位 Migration，�
 ## ERP-S003 資料庫及 API 驗證
 入庫 Migration、交易 Action、商品與入庫 API 已實作；3 項 PostgreSQL 交易整合與 3 項 HTTP 測試通過，完整 go test ./... 通過。已驗證授權、同內容重送、不同內容衝突、小數／零識別值與寫入失敗回滾；登入／Token 簽發撤銷、真實多連線併發、Vue、E2E 與效能基準仍未完成。
 本機 PostgreSQL 5440 僅作隔離測試；未將 Migration 套用到既有開發資料庫。測試重現並修正 ORM 欄位對應；錯誤回應沿用框架格式，庫存使用十進位字串避免前端精度遺失。交易期限為五秒，後續以實際量測評估。API 契約位於 docs/api/openapi.json。
+
+## 2026-12-06 核心流程接續（本輪）
+
+分支 feat/ERP-S003-core-acceptance，起點 ca56414。沿用先前 feat/ERP-S003-stock-in-flow 未提交的登入／Token、Vue 入庫、CLI 帳號建立及 E2E 原始碼，原工作目錄未改寫；本輪補齊契約、獨立四連線測試、可重跑腳本與驗證。沒有重新初始化或更改指定框架。
+
+交付：Vue 商品庫存與入庫表單、operator／viewer 權限、登入／輪替／登出／一小時到期、合成商品初始化；同操作者同鍵的未知結果可保留並重試。API 契約已補 POST／DELETE /api/session；Token 僅雜湊存 DB、前端不將 Token 放入持久儲存。新 Token 會撤銷舊 Token，尚不支援多裝置同時登入。
+
+實測：完整 `go test ./...` 通過（庫存規則、入庫交易、HTTP、登入到期／輪替／登出／限流）；`go vet ./...` 通過。Vue `npm run build` 型別與正式建置通過。真實 PostgreSQL + Vue 桌面手機 E2E 共 6 項通過，涵蓋正常入庫、回應遺失後原鍵重試及 viewer 禁止入庫。
+
+`GOMODCACHE=<本機模組快取> node scripts/test-concurrency.mjs` 讀 backend/.env 的本機 _erp_s003 設定，建立獨立 agentcraft_erp_s003_concurrency 資料庫，執行實際 Migration 與 race 測試；四個不同 PostgreSQL PID 同時進入交易，相同鍵只一筆、不同鍵正確累加，兩個案例通過。此專用測試不用 RefreshDatabase 外層交易冒充真實多連線。未提供 ERP_CONCURRENCY_DATABASE_URL 時一般 go test 會明確跳過該項，不能據一般測試宣稱併發已驗證。
+
+本輪另以獨立 agentcraft_erp_s003_delivery DB 啟動 8035 /inventory 供本人驗收。帳密放本機忽略目錄 .local/acceptance-credentials.json，權限 0600；截圖 .local/screenshots/desktop.png、mobile.png，E2E 截圖 frontend/test-results/。不可將帳密加入 Commit。正式啟動可由本人使用上述 CLI 建立自己的帳號。
+
+限制：目前未人工驗收、未合併發布；沒有完整採購、財務、多倉、效能基準或備份還原驗收。Postman 1.74.0 不支援 status，init --json 回報 SecItemCopyMatching failed -50，未建立雲端綁定或宣稱 Postman 跑過；HTTP 驗證保留在 tests/feature 及 E2E，契約在 docs/api/openapi.json。
+
+本次續作重新通過完整 Go 測試、vet、Vue 型別／正式建置、規範引用、四連線 race 測試。另修正 Token 失效後仍停留操作頁的問題：現在返回登入並保留原入庫鍵，重新登入可安全完成原操作；加入真實 Token 輪替恢復案例後桌面／手機共 8 項 E2E 通過。首次新增案例受登入限流回傳 429 失敗，驗收程式改依 Retry-After 等待後重跑通過，未放寬服務限流。8035 驗收服務已啟動且 HTTP 200，帳號仍只放受忽略的本機帳密檔。Gitleaks 8.30.1 暫存區掃描及差異檢查通過；node_modules 符號連結已納入忽略規則，未提交依賴或帳密。
