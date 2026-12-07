@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import {computed,onMounted,onUnmounted,ref,watch} from 'vue';
-import {request,type Session} from './api';
+import {request,describeError,type Session} from './api';
 import {workspace as w,refresh,fail,api,operator,readPending} from './workspace';
 import DashboardView from './views/DashboardView.vue';
 import InventoryView from './views/InventoryView.vue';
@@ -20,16 +20,16 @@ const knownPage=computed(()=>['/','/login',...nav.map(n=>n.path),'/receipts/new'
 watch(()=>w.session,session=>{if(!session&&knownPage.value){history.replaceState(null,'',location.pathname+'#/login');route.value='/login'}else if(route.value==='/login'||!location.hash){history.replaceState(null,'',location.pathname+'#/dashboard');route.value='/dashboard'}},{immediate:true});
 const title=computed(()=>page.value==='/receipts/new'?'建立預計入庫單':page.value.startsWith('/receipts/')?'入庫單明細':nav.find(n=>page.value.startsWith(n.path))?.title??'找不到頁面');
 const inventoryQuery=computed(()=>new URLSearchParams(route.value.split('?')[1]).get('q')??'');
-function changed(){route.value=location.hash.slice(1)||'/dashboard';if(route.value==='/'||route.value==='/login'&&w.session){route.value=w.session?'/dashboard':'/login';history.replaceState(null,'',location.pathname+'#'+route.value)};menu.value=false;w.error='';document.getElementById('main')?.focus()}
+function changed(){route.value=location.hash.slice(1)||'/dashboard';if(route.value==='/'||route.value==='/login'&&w.session){route.value=w.session?'/dashboard':'/login';history.replaceState(null,'',location.pathname+'#'+route.value)};menu.value=false;if(w.session)w.error='';document.getElementById('main')?.focus()}
 function toggleTheme(){theme.value=theme.value==='light'?'dark':'light';document.documentElement.dataset.theme=theme.value;localStorage.setItem('flowerp.theme',theme.value)}
 function closeMenu(){menu.value=false;menuButton.value?.focus()}
 function keyboard(e:KeyboardEvent){if(!menu.value)return;if(e.key==='Escape')closeMenu();if(e.key==='Tab'){const items=drawer.value?.querySelectorAll<HTMLElement>('a,button');if(!items?.length)return;const first=items[0]!,last=items[items.length-1]!;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}
 async function openMenu(){menu.value=true;setTimeout(()=>drawer.value?.querySelector('button')?.focus(),0)}
-async function login(){w.error='';w.busy=true;try{w.session=await request<Session>('/session',null,'POST',{email:email.value,password:password.value});password.value='';try{recovery.value=readPending('order')?'order':readPending('receive')?'receive':null}catch{recovery.value=null}if(!location.hash||location.hash==='#main')location.hash='/dashboard';await refresh()}catch(e){fail(e)}finally{w.busy=false}}
+async function login(){w.error='';w.busy=true;try{w.session=await request<Session>('/session',null,'POST',{email:email.value,password:password.value});password.value='';try{recovery.value=readPending('order')?'order':readPending('receive')?'receive':null}catch{recovery.value=null}if(!location.hash||location.hash==='#main')location.hash='/dashboard';await refresh()}catch(e){w.error=describeError(e)}finally{w.busy=false}}
 async function logout(){w.error='';try{await api('/session','DELETE');w.session=null;w.products=[];w.dashboard=null}catch(e){fail(e)}}
 function skipMain(){document.getElementById('main')?.focus()}
 function submitSearch(){location.hash='/inventory?q='+encodeURIComponent(search.value)}
-onMounted(()=>{document.documentElement.dataset.theme=theme.value;window.addEventListener('hashchange',changed);window.addEventListener('keydown',keyboard)});
+onMounted(()=>{document.documentElement.dataset.theme=theme.value;if(w.session)void refresh();window.addEventListener('hashchange',changed);window.addEventListener('keydown',keyboard)});
 onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeEventListener('keydown',keyboard)});
 </script>
 <template>
@@ -37,10 +37,9 @@ onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeE
  <main v-if="!knownPage" class="card empty"><h1>404 找不到頁面</h1><p>此網址不存在。</p><a href="#/">回首頁</a></main>
  <div v-else-if="!w.session" class="login-page"><main id="main" tabindex="-1" class="card login-card stack">
   <div class="row between"><div class="brand"><span class="brand-symbol">F</span><span>FlowERP</span></div><button class="icon-button" aria-label="切換深淺色模式" @click="toggleTheme">{{theme==='light'?'☾':'☀'}}</button></div>
-  <div><h1>登入</h1><p class="muted">掌握庫存，完成每一筆到貨點收。</p></div>
+  <div><h1>FlowERP 進貨入庫系統</h1><p class="muted">請使用管理人員建立的帳號登入</p></div>
   <p v-if="w.error" class="notice danger" role="alert">{{w.error}}</p>
   <form class="stack" @submit.prevent="login"><label>電子郵件<input v-model="email" type="email" autocomplete="username" required maxlength="255"></label><label>密碼<input v-model="password" type="password" autocomplete="current-password" required></label><button class="primary" :disabled="w.busy">{{w.busy?'登入中…':'登入'}}</button></form>
-  <p class="small muted">請使用管理人員建立的帳號。</p>
   <details class="small muted"><summary>關於此示範</summary>合成示範資料 · ERP-S004 · 尚未部署</details>
  </main></div>
  <div v-else class="shell">

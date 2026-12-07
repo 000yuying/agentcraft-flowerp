@@ -16,7 +16,7 @@ async function startOrder(page:Page){
  await page.getByLabel('第 1 列預計數量',{exact:true}).fill('5');
 }
 async function createOrder(page:Page){const response=page.waitForResponse(r=>r.url().endsWith('/api/receipt-orders')&&r.request().method()==='POST');await page.getByRole('button',{name:'建立預計入庫單',exact:true}).click();const result=await response;expect(result.status()).toBe(200);const {data}=await result.json();await expect(page.getByRole('heading',{name:data.number,exact:true})).toBeVisible();return data as {id:number;number:string}}
-// hash 導覽保留記憶體 Token；避免 page.goto 造成重新登入。
+// 使用應用程式內的 hash 導覽。
 async function navigate(page:Page,path:string){await page.evaluate(path=>{location.hash=path},path)}
 async function receiveWithSession(page:Page,number:string){
  await navigate(page,'/receiving');const input=page.getByLabel('輸入或掃描入庫單號／供應商單號',{exact:true});await input.fill(number);await input.press('Enter');
@@ -28,17 +28,17 @@ test('登入、儀表板、預計單、掃描點收與庫存增加',async({page}
  await page.goto('/inventory');await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'跳至主要內容'})).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#main')).toBeFocused();
  const session=await login(page,'OPERATOR');const before=await stock(page,session.token);await startOrder(page);const order=await createOrder(page);await receiveWithSession(page,order.number);expect(await stock(page,session.token)).toBe(before+5n);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();await page.screenshot({path:info.outputPath('receiving-success.png'),fullPage:true});
- await page.getByRole('button',{name:'登出',exact:true}).click();await expect(page.getByRole('heading',{name:'登入',exact:true})).toBeVisible();expect((await page.request.get('/api/products')).status()).toBe(401);
+ await page.getByRole('button',{name:'登出',exact:true}).click();await expect(page.getByRole('heading',{name:'FlowERP 進貨入庫系統',exact:true})).toBeVisible();expect((await page.request.get('/api/products')).status()).toBe(401);
 });
 test('建立回應遺失後同操作者原鍵重試不重複建立',async({page})=>{
  await page.goto('/inventory');const session=await login(page,'OPERATOR');await startOrder(page);let firstID=0,firstKey='';
  await page.route('**/api/receipt-orders',async route=>{if(route.request().method()!=='POST'){await route.continue();return}firstKey=route.request().headers()['idempotency-key']!;const response=await route.fetch();expect(response.status()).toBe(200);firstID=(await response.json()).data.id;await route.abort('failed');await page.unroute('**/api/receipt-orders')});
  await page.getByRole('button',{name:'建立預計入庫單',exact:true}).click();await expect(page.getByRole('button',{name:'以原內容重試建立',exact:true})).toBeEnabled();
  const saved=await page.evaluate(()=>Object.entries(sessionStorage).find(([key])=>key.startsWith('flowerp.pending.order.'))?.[1]);expect(saved).toBeTruthy();
- await navigate(page,'/dashboard');await page.reload();await login(page,'OPERATOR');await page.getByRole('link',{name:'＋ 新增入庫單',exact:true}).click();await expect(page.getByLabel('第 1 列預計數量',{exact:true})).toBeDisabled();
+ await navigate(page,'/dashboard');await page.reload();await expect(page.getByRole('heading',{name:'庫存總覽',exact:true})).toBeVisible();await page.getByRole('link',{name:'＋ 新增入庫單',exact:true}).click();await expect(page.getByLabel('第 1 列預計數量',{exact:true})).toBeDisabled();
  const response=page.waitForResponse(r=>r.url().endsWith('/api/receipt-orders')&&r.request().method()==='POST');await page.getByRole('button',{name:'以原內容重試建立',exact:true}).click();const retry=await response;expect(retry.request().headers()['idempotency-key']).toBe(firstKey);expect((await retry.json()).data.id).toBe(firstID);expect(await page.evaluate(()=>Object.keys(sessionStorage).filter(k=>k.startsWith('flowerp.pending.order.')))).toEqual([]);
- // 登入會輪替舊 Token，確認舊憑證不可繼續使用。
- expect((await page.request.get('/api/products',{headers:{Authorization:'Bearer '+session.token}})).status()).toBe(401);
+ // 重新整理後原 Token 仍可使用。
+ expect((await page.request.get('/api/products',{headers:{Authorization:'Bearer '+session.token}})).status()).toBe(200);
 });
 test('點收回應遺失後原內容重試不重複加庫存',async({page})=>{
  await page.goto('/inventory');const session=await login(page,'OPERATOR');const before=await stock(page,session.token);await startOrder(page);const order=await createOrder(page);await navigate(page,'/receiving/'+order.number);
@@ -55,10 +55,10 @@ test('檢視者沒有新增與確認操作，直接網址與 API 皆受限',asyn
 test('主題切換與手機導覽抽屜可用鍵盤關閉',async({page})=>{
  await page.goto('/inventory');await login(page,'VIEWER');await page.getByRole('button',{name:'切換深淺色模式',exact:true}).click();expect(await page.evaluate(()=>localStorage.getItem('flowerp.theme'))).toBeTruthy();const menu=page.getByRole('button',{name:'開啟導覽選單',exact:true});if(await menu.isVisible()){await menu.click();await expect(menu).toHaveAttribute('aria-expanded','true');await page.keyboard.press('Escape');await expect(menu).toHaveAttribute('aria-expanded','false');await expect(menu).toBeFocused()}
 });
-test('Token 輪替後寫入返回登入，同帳號保留原鍵重試',async({page})=>{
+test('Token 失效後寫入返回登入，同帳號保留原鍵重試',async({page})=>{
  await page.goto('/inventory');await login(page,'OPERATOR');await startOrder(page);
- let rotated=false;for(let i=0;i<4;i++){const r=await page.request.post('/api/session',{data:{email:process.env.ERP_E2E_OPERATOR_EMAIL,password:process.env.ERP_E2E_OPERATOR_PASSWORD}});if(r.status()===429){await page.waitForTimeout(Math.min(15,Number(r.headers()['retry-after']??12)+1)*1000);continue}expect(r.status()).toBe(200);rotated=true;break}expect(rotated).toBeTruthy();
- await page.getByRole('button',{name:'建立預計入庫單',exact:true}).click();await expect(page.getByRole('heading',{name:'登入',exact:true})).toBeVisible();await expect(page.getByRole('alert')).toContainText('登入已過期');
+ await page.route('**/api/receipt-orders',async route=>{if(route.request().method()==='POST'){await route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({message:'unauthenticated'})});await page.unroute('**/api/receipt-orders')}else await route.continue()});
+ await page.getByRole('button',{name:'建立預計入庫單',exact:true}).click();await expect(page.getByRole('heading',{name:'FlowERP 進貨入庫系統',exact:true})).toBeVisible();await expect(page.getByRole('alert')).toContainText('登入已過期，請重新登入');expect(await page.evaluate(()=>sessionStorage.getItem('flowerp.session'))).toBeNull();
  const original=await page.evaluate(()=>Object.entries(sessionStorage).find(([key])=>key.startsWith('flowerp.pending.order.'))?.[1]);expect(original).toBeTruthy();
  // 登入前改至預設頁，讓共同登入 helper 確認儀表板，重試資料不受導覽影響。
  await navigate(page,'/dashboard');await login(page,'OPERATOR');await page.getByRole('link',{name:'＋ 新增入庫單',exact:true}).click();expect(await page.evaluate(()=>Object.entries(sessionStorage).find(([key])=>key.startsWith('flowerp.pending.order.'))?.[1])).toBe(original);
@@ -66,8 +66,8 @@ test('Token 輪替後寫入返回登入，同帳號保留原鍵重試',async({pa
 });
 
  test('根網址依登入狀態導向，未知網址顯示繁中 404',async({page})=>{
- await page.goto('/');await expect(page).toHaveURL(/#\/login$/);await expect(page.getByRole('heading',{name:'登入',exact:true})).toBeVisible();
+ await page.goto('/');await expect(page).toHaveURL(/#\/login$/);await expect(page.getByRole('heading',{name:'FlowERP 進貨入庫系統',exact:true})).toBeVisible();
  await login(page,'OPERATOR');await expect(page).toHaveURL(/#\/dashboard$/);
  await navigate(page,'/');await expect(page).toHaveURL(/#\/dashboard$/);await expect(page.getByRole('heading',{name:'庫存總覽',exact:true})).toBeVisible();
- const response=await page.goto('/unknown-page');expect(response?.status()).toBe(404);await expect(page.getByRole('heading',{name:'404 找不到頁面'})).toBeVisible();await page.getByRole('link',{name:'回首頁',exact:true}).click();await expect(page.getByRole('heading',{name:'登入',exact:true})).toBeVisible();
+ const response=await page.goto('/unknown-page');expect(response?.status()).toBe(404);await expect(page.getByRole('heading',{name:'404 找不到頁面'})).toBeVisible();await page.getByRole('link',{name:'回首頁',exact:true}).click();await expect(page.getByRole('heading',{name:'庫存總覽',exact:true})).toBeVisible();
  });

@@ -135,3 +135,48 @@ func TestOpenAPIContractRouteFiltering(t *testing.T) {
 		t.Fatalf("路由篩選不符：%v", got)
 	}
 }
+
+func TestOpenAPISessionAuthenticationContract(t *testing.T) {
+	data, err := os.ReadFile("../../../docs/api/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Paths map[string]map[string]struct {
+			Security  []map[string][]string `json:"security"`
+			Responses map[string]struct {
+				Content map[string]struct {
+					Schema struct {
+						Required []string `json:"required"`
+					} `json:"schema"`
+				} `json:"content"`
+			} `json:"responses"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(data, &spec); err != nil {
+		t.Fatal(err)
+	}
+	session := spec.Paths["/api/session"]
+	if session["post"].Security == nil || len(session["post"].Security) != 0 {
+		t.Fatal("登入必須明確允許未驗證請求")
+	}
+	security := session["delete"].Security
+	if len(security) != 1 {
+		t.Fatal("登出必須驗證目前 Bearer Token")
+	}
+	if _, ok := security[0]["bearerAuth"]; !ok {
+		t.Fatal("登出缺少 Bearer 驗證契約")
+	}
+	required := session["post"].Responses["200"].Content["application/json"].Schema.Required
+	for _, field := range []string{"token", "expires_at", "user"} {
+		found := false
+		for _, actual := range required {
+			if actual == field {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("登入回應缺少必要欄位 %s", field)
+		}
+	}
+}

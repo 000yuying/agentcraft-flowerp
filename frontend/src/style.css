@@ -167,7 +167,9 @@ small,.small {
   padding:var(--ac-space-8) var(--ac-space-4);
   position:sticky;
   top:0;
-  height:100vh;
+  height:100dvh;
+  align-self:start;
+  overflow-y:auto;
 }
 .brand {
   font-size:var(--ac-fs-xl);

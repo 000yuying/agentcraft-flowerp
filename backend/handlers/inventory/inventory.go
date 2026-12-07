@@ -8,10 +8,8 @@ import (
 	"app/actions"
 	"app/models"
 	stock "app/support/inventory"
-	"go.laravel.com/auth"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
-	"go.laravel.com/model"
 	"go.laravel.com/validation"
 	"go.laravel.com/validation/rule"
 	"go.laravel.com/web"
@@ -23,8 +21,14 @@ func User(r *web.Request) (*models.User, error) {
 		return nil, nil
 	}
 	sum := sha256.Sum256([]byte(token))
-	user, err := model.Query[models.User]().Where("api_token_hash", "=", hex.EncodeToString(sum[:])).Where("api_token_expires_at", ">", date.Now(r)).First(r)
-	return auth.Found(&user, err)
+	users, err := db.Select[models.User](r, "select u.* from users u join api_tokens t on t.user_id=u.id where t.token_hash=? and t.expires_at>?", hex.EncodeToString(sum[:]), date.Now(r))
+	if err != nil {
+		return nil, err
+	}
+	if len(users) != 1 {
+		return nil, nil
+	}
+	return &users[0], nil
 }
 
 func Products(r *web.Request) *web.Response {

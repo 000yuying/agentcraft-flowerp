@@ -44,14 +44,14 @@ func Store(r *web.Request) *web.Response {
 	token := hex.EncodeToString(tokenBytes)
 	sum := sha256.Sum256([]byte(token))
 	expires := date.Now(r).Add(Lifetime)
-	if _, err = db.Exec(r, "update users set api_token_hash=?,api_token_expires_at=? where id=?", hex.EncodeToString(sum[:]), expires, users[0].ID); err != nil {
+	if _, err = db.Exec(r, "insert into api_tokens(token_hash,expires_at,user_id) values (?,?,?)", hex.EncodeToString(sum[:]), expires, users[0].ID); err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]any{"token": token, "expires_at": expires, "user": map[string]any{"id": users[0].ID, "name": users[0].Name, "role": users[0].InventoryRole}}).WithHeader("Cache-Control", "no-store")
 }
 func Destroy(r *web.Request) *web.Response {
 	sum := sha256.Sum256([]byte(r.BearerToken()))
-	if _, err := db.Exec(r, "update users set api_token_hash=null,api_token_expires_at=null where id=? and api_token_hash=?", models.CurrentUser(r).ID, hex.EncodeToString(sum[:])); err != nil {
+	if _, err := db.Exec(r, "delete from api_tokens where user_id=? and token_hash=?", models.CurrentUser(r).ID, hex.EncodeToString(sum[:])); err != nil {
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]bool{"logged_out": true}).WithHeader("Cache-Control", "no-store")

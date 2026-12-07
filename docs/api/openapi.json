@@ -3,7 +3,7 @@
   "info": {
     "title": "FlowERP 入庫 API",
     "version": "0.1.0",
-    "description": "ERP-S003 開發中契約；人工驗收待辦。登入發出一小時有效 Token；每位使用者保留一組，重新登入撤銷舊 Token，登出撤銷目前 Token。資料庫僅保存 SHA-256 雜湊。 ERP-S004 附加入庫單、點收及儀表板契約；既有 API 保留。"
+    "description": "ERP-S003 開發中契約；人工驗收待辦。登入發出一小時有效 Token；同帳號可有多個有效 Token，各自一小時到期，重新登入不撤銷其他 Token，登出撤銷目前 Token。資料庫僅保存 SHA-256 雜湊。 ERP-S004 附加入庫單、點收及儀表板契約；既有 API 保留。"
   },
   "servers": [
     {
@@ -205,7 +205,7 @@
     },
     "/api/session": {
       "post": {
-        "summary": "登入並輪替 Token",
+        "summary": "登入並簽發獨立 Token",
         "security": [],
         "requestBody": {
           "required": true,
@@ -235,7 +235,7 @@
         },
         "responses": {
           "200": {
-            "description": "登入成功；Token 一小時有效，輪替舊 Token",
+            "description": "登入成功；Token 各自一小時有效，不影響其他登入",
             "content": {
               "application/json": {
                 "schema": {

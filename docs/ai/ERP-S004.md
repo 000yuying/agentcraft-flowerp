@@ -150,3 +150,65 @@ GOCACHE=$PWD/.cache/go-build GOPROXY=off GOFLAGS=-mod=mod
 Go 指令沿用本文件前述離線環境前綴。首次編譯將回應狀態方法寫錯，依官方實作改為 WithStatus 後通過；首次 production 測試遇到測試主機 example.com 未信任，設定測試 APP_URL 後通過。另一次文件編輯指令誤在 frontend 目錄執行，未修改成功，已於根目錄補做。測試仍輸出骨架 Vite manifest 缺少警告；實際 FlowERP 用 frontend/dist，首頁及 Swagger HTTP 檢查通過，未改動骨架相依。
 
 尚未完成：第一輪 PostgreSQL 整合、完整 Go 測試、瀏覽器 E2E／視覺與人工驗收；沿用第一輪沙箱瀏覽器啟動限制，本輪未再啟動瀏覽器或常駐伺服器。首頁依登入狀態的瀏覽器斷言已寫入 E2E，但不可宣稱實測通過。Swagger Try it out 的資料庫操作亦未實測。Portal 全域進度在可寫沙箱外，仍交由派工者同步。未 git add、commit、push、安裝、下載或部署；沒有新增測試密碼檔案。
+
+
+## 第三輪：多 Token、分頁登入與側欄修正（2026-12-07）
+
+沿用現有分支及前兩輪已提交成果，本輪未執行 git add、commit、push 或部署。起始工作目錄乾淨；沒有 CodeGraph 索引。使用後端官方 writing-laravel-go-apps 技能與 postman:api-engineer 的本機契約流程；依離線限制未初始化雲端工作區、下載或安裝套件。
+
+### 實作與操作
+
+- 新增 `api_tokens` 資料表，以 SHA-256 雜湊為主鍵、關聯使用者及各自到期時間。登入新增一筆 Token，不影響其他登入；登出只刪除目前 Bearer Token。每個 Token 一小時到期，查詢時嚴格排除到期值，沒有延長期限。過期資料目前保留，不影響驗證。
+- 新增向前遷移並登記在清單尾端；搬移既有使用者 Token 雜湊及原到期時間後清空舊欄位。更新後須先在 backend 執行 README 的離線 `go run . migrate`，再啟動應用程式。本沙箱沒有執行實際遷移。
+- 前端以 `sessionStorage` 的 `flowerp.session` 保存登入回應（Token、到期時間及使用者）；同分頁整頁載入恢復登入並重新取得資料，關閉分頁即清除。登出與 API 401 清除登入暫存；401 導回登入並顯示「登入已過期，請重新登入」。建立／點收的操作者專屬待確認內容保留，避免重複入庫。登入密碼不保存。
+- 401 即使沒有 JSON 主體也能辨識。帳密登入失敗維持登入錯誤說明。登入頁改為「FlowERP 進貨入庫系統」與「請使用管理人員建立的帳號登入」；儀表板改為統計項目的直述。
+- 桌面側欄採 sticky、100dvh、align-self:start 與內容溢出捲動；手機沿用隱藏／固定抽屜及既有操作。
+- OpenAPI 3.1 同步多 Token 語意；雙向路由仍為 14 操作，新增登入免驗證、登出 Bearer 驗證及登入必要回應欄位契約檢查。既有 `/docs` 排除理由與 production 404 測試保留，沿用已備妥離線 Swagger 資產，沒有重複複製。
+- 後端登入測試改驗證同帳號多 Token、指定登出、各自到期與只存雜湊；測試密碼改為執行期隨機產生。前端新增 sessionStorage 恢復／登出／401 清除／保留待確認資料測試。E2E 更新重新整理與 404 回首頁預期，失效測試明確攔截回 401，不再依賴重新登入撤銷 Token。
+
+### 實際執行結果
+
+Go 指令於 backend 執行，沿用 `GOCACHE=$PWD/.cache/go-build GOPROXY=off GOFLAGS=-mod=mod` 前綴。
+
+| 目錄 | 指令 | 結果 |
+| --- | --- | --- |
+| backend | go test ./... | 未通過：非 feature 套件成功／無測試；15 項需資料庫 feature 測試於準備階段因 PostgreSQL 連線遭沙箱拒絕而失敗（operation not permitted）。目前測試設定並未自動略過，不登記為略過或通過。 |
+| backend | go test ./tests/feature -run 'HomeAndNotFound\|Swagger\|OpenAPI\|Contract' -v | 通過，14 個正式 JSON API 雙向一致，含新增登入契約、差異／路由篩選、首頁／404、Swagger 原檔／資產及 production 404。 |
+| backend | go vet ./... | 通過。 |
+| frontend | npm test | 通過，7 項；含新增無 JSON 的 401 與分頁登入暫存測試。 |
+| frontend | npm run build | 通過，vue-tsc 與 Vite。 |
+| 根目錄 | node frontend/node_modules/@playwright/test/cli.js test --list --config frontend/playwright.config.ts | 成功列出 14 項桌面／手機案例，僅載入，未實跑。 |
+| 根目錄 | node scripts/check-standard.mjs | 通過。 |
+| 根目錄 | node workspace-packages/engineering-standard/scripts/check.mjs | 通過。 |
+| 根目錄 | git diff --check | 通過。 |
+
+另一次 Go 指令誤由根目錄呼叫，因根目錄沒有 Go module 而失敗；後端正式測試結果如表。Swagger 測試仍有官方骨架 Vite manifest 缺少警告，但 HTTP 驗證通過；產品前端建置於 frontend/dist。人工檢查本輪差異未新增固定測試密碼、憑證、環境檔或私人路徑；未執行專用 secret 掃描，不能據此宣稱零洩漏。
+
+### 未完成與交接
+
+- 沙箱禁止 PostgreSQL 連線，實際遷移、舊 Token 搬移及完整資料庫 feature 行為需派工者在隔離資料庫重跑 `go test ./...`。
+- 未啟動常駐伺服器；未實跑瀏覽器 E2E、側欄視覺與手機人工驗收。前端單元測試使用記憶體 storage 替身及合成 401，不能取代真實瀏覽器與資料庫證據。
+- Portal workspace-management 位於本沙箱可寫範圍外，未修改。請派工者同步本輪摘要：多 Token／分頁登入與 UI 已修改，7 項前端及離線契約檢查通過；資料庫與人工驗收待辦，未提交或發布。
+
+### 本輪修改檔案
+
+- `README.md`
+- `backend/database/migrations/2026_12_07_000002_create_api_tokens.go`
+- `backend/database/migrations/migrations.go`
+- `backend/handlers/inventory/inventory.go`
+- `backend/handlers/sessions/sessions.go`
+- `backend/tests/feature/inventory_api_test.go`
+- `backend/tests/feature/openapi_contract_test.go`
+- `backend/tests/feature/session_test.go`
+- `docs/api/openapi.json`
+- `docs/ai/ERP-S004.md`
+- `docs/progress.md`
+- `frontend/e2e/receipt.spec.ts`
+- `frontend/src/App.vue`
+- `frontend/src/api.ts`
+- `frontend/src/style.css`
+- `frontend/src/views/DashboardView.vue`
+- `frontend/src/workspace.ts`
+- `frontend/tests/unit/index.js`
+- `frontend/tests/unit/api.test.ts`
+- `frontend/tests/unit/session.test.ts`
