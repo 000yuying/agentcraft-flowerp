@@ -5,3 +5,5 @@
 Commit 標題包含實際任務編號；新任務先登記唯一編號。人工確認才能合併與發布。
 遠端預設私人，不提交憑證、個資、環境檔、資料庫或私人路徑。提交前檢查差異與敏感資料。
 每次交接更新本專案進度及 Portal workspace-management 全域進度，不捏造測試或發布結果。
+
+後端官方框架骨架位於 backend/；修改前讀 backend/AGENTS.md 與 backend/.agents/skills/writing-laravel-go-apps/SKILL.md，再讀鎖定版本附帶的相關文件，不套用 PHP 或其他移植框架 API。官方技能原文保留，人工合併與部署規則仍以本檔為準。
