@@ -68,6 +68,7 @@ func TestOpenAPIContract(t *testing.T) {
 func registeredJSONOperations(routes []contractRoute) contractOperations {
 	operations := contractOperations{}
 	for _, route := range routes {
+		// /docs、/docs/openapi.json 與文件資產是規格展示／下載，非業務 JSON API，排除以免規格自我引用。
 		// /api/ 全部納入；框架 /broadcasting/auth 雖在 Web 群組，仍回傳 JSON，亦納入。
 		// 排除沒有方法或含 {fallback...} 的框架 fallback，及自動 HEAD／OPTIONS；不依 handler 名稱排除。
 		if (!strings.HasPrefix(route.URI, "/api/") && route.URI != "/broadcasting/auth") || len(route.Methods) == 0 || strings.Contains(route.URI, "{fallback...") {
@@ -126,6 +127,7 @@ func TestOpenAPIContractRouteFiltering(t *testing.T) {
 	got := registeredJSONOperations([]contractRoute{
 		{"/api/items/{id...}", []string{"get", "HEAD", "OPTIONS"}},
 		{"/api/{fallback...}", []string{"GET"}}, {"/api/empty", nil},
+		{"/docs", []string{"GET"}}, {"/docs/openapi.json", []string{"GET"}}, {"/docs/assets/{asset}", []string{"GET"}},
 		{"/inventory", []string{"GET"}}, {"/broadcasting/auth", []string{"POST"}},
 	})
 	want := contractOperations{"GET /api/items/{id}": true, "POST /broadcasting/auth": true}

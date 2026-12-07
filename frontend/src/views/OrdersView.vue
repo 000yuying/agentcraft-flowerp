@@ -1,0 +1,2 @@
+<script setup lang="ts">import {workspace as w} from '../workspace';import OrderTable from '../components/OrderTable.vue';defineProps<{pending:boolean}>();</script>
+<template><div class="page-intro"><h2>入庫單列表</h2><p>先建立預計單，到貨後依實際數量點收入帳。</p></div><section class="card"><OrderTable :key="String(pending)" :orders="w.orders" :counts="w.counts" :initial="pending?'pending':'all'"/><p class="small muted">顯示最近 100 張，狀態筆數為全部單據；可於點收頁輸入完整單號查詢更早單據。</p></section></template>

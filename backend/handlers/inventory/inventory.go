@@ -29,14 +29,24 @@ func User(r *web.Request) (*models.User, error) {
 
 func Products(r *web.Request) *web.Response {
 	type product struct {
-		ID    int64  `json:"id"`
-		SKU   string `json:"sku"`
-		Name  string `json:"name"`
-		Stock int64  `json:"stock,string"`
+		ID           int64   `json:"id"`
+		SKU          string  `json:"sku"`
+		Name         string  `json:"name"`
+		Stock        int64   `json:"stock,string"`
+		ReorderLevel int64   `json:"reorder_level,string"`
+		Category     string  `json:"category"`
+		SupplierID   *int64  `json:"-"`
+		SupplierName *string `json:"-"`
+		Supplier     any     `json:"supplier"`
 	}
-	rows, err := db.Select[product](r, "select id,sku,name,stock from products order by id limit 100")
+	rows, err := db.Select[product](r, "select p.id,p.sku,p.name,p.stock,p.reorder_level,p.category,p.supplier_id,s.name as supplier_name from products p left join suppliers s on s.id=p.supplier_id order by p.id limit 100")
 	if err != nil {
 		return web.Fail(err)
+	}
+	for i := range rows {
+		if rows[i].SupplierID != nil {
+			rows[i].Supplier = map[string]any{"id": *rows[i].SupplierID, "name": *rows[i].SupplierName}
+		}
 	}
 	return web.JSON(map[string]any{"data": rows})
 }

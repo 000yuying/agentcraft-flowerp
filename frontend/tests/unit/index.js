@@ -1,0 +1,2 @@
+// Node 25 將明確傳入的目錄解析為入口檔，再載入原生 TypeScript 測試。
+import './inventory.test.ts';
