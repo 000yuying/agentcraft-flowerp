@@ -8,6 +8,8 @@ import (
 )
 
 type User struct {
+	APITokenHash    *string    `json:"-" db:"api_token_hash"`
+	InventoryRole   string     `json:"inventory_role" db:",default"`
 	ID              int64      `json:"id"`
 	Name            string     `json:"name"`
 	Email           string     `json:"email"`
