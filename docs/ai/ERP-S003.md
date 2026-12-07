@@ -42,3 +42,17 @@ ERP-S003 接續實作：新增商品／入庫紀錄及角色欄位 Migration，�
 限制：目前未人工驗收、未合併發布；沒有完整採購、財務、多倉、效能基準或備份還原驗收。Postman 1.74.0 不支援 status，init --json 回報 SecItemCopyMatching failed -50，未建立雲端綁定或宣稱 Postman 跑過；HTTP 驗證保留在 tests/feature 及 E2E，契約在 docs/api/openapi.json。
 
 本次續作重新通過完整 Go 測試、vet、Vue 型別／正式建置、規範引用、四連線 race 測試。另修正 Token 失效後仍停留操作頁的問題：現在返回登入並保留原入庫鍵，重新登入可安全完成原操作；加入真實 Token 輪替恢復案例後桌面／手機共 8 項 E2E 通過。首次新增案例受登入限流回傳 429 失敗，驗收程式改依 Retry-After 等待後重跑通過，未放寬服務限流。8035 驗收服務已啟動且 HTTP 200，帳號仍只放受忽略的本機帳密檔。Gitleaks 8.30.1 暫存區掃描及差異檢查通過；node_modules 符號連結已納入忽略規則，未提交依賴或帳密。
+
+## 2026-12-07 效能與備份還原補強
+
+分支 feat/ERP-S003-perf-backup，起點 92c6023。新增獨立 Go Action 量測指令與 Node 資料庫操作腳本，固定合成資料量、保存逐筆 JSON、計算百分位與成功吞吐量，於 1／4／16 並行及冪等重送後核對庫存及唯一流水。工具與實測結果見 [效能基準](../performance/ERP-S003-baseline.md)；沒有設定效能門檻。
+
+新增 custom-format 備份、只允許另一個臨時庫的還原，以及自動建立已知資料、備份、還原、完整商品／流水比對、還原後再次 Action 入庫與清理的驗證；見 [操作文件](../operations/backup-restore.md)。根目錄重跑 `node scripts/erp-database.mjs performance` 與 `node scripts/erp-database.mjs verify`。只使用既有依賴，未下載套件。
+
+實際通過：`node --test scripts/erp-database.test.mjs` 3 項（缺少連線、檔案不存在、還原名稱安全檢查）、Node 語法檢查、兩項規範引用檢查。Go 純統計測試使用 `go test cmd/erp-baseline/summary.go cmd/erp-baseline/summary_test.go` 通過，涵蓋百分位、最大值、吞吐量與原樣本順序。
+
+完整 `go test ./...`、`go vet ./...`、`go build ./...` 均已執行，但編譯期間發生 no space left on device，未通過；降低 test 並行度及單獨編譯量測套件仍受磁碟空間限制。尚未跑到資料庫整合測試階段，不將其描述為已通過或已跳過。所有 Go 指令使用 backend/.cache/go-build 與既有模組快取、GOPROXY=off。派工者需先釋放空間，再重跑完整 Go test／vet／build。
+
+沙箱無法連線 PostgreSQL，真實量測由派工者於沙箱外執行：效能 1 輪 0 錯誤（1／4／16 並行 306／417／481 次／秒，單筆 p50 3.14 ms），備份還原比對、還原後入庫與三項反向案例通過，詳見效能基準與備份還原文件。未推送、開 PR、合併或部署。依本輪只修改此 worktree 限制，Portal workspace-management 全域索引未改動，交由派工者同步本段實際結果；人工驗收仍待辦。
+
+提交阻礙：Git worktree 索引寫入遭沙箱拒絕；申請提高權限回傳 approval request failed，尚未暫存或產生本輪 Commit。所有修改仍保留於本 worktree，需派工者完成差異審閱與本機提交。最終差異空白檢查及新增檔案的私人路徑／連線憑證模式檢查未發現問題，.cache 與 dump 忽略規則已核對。

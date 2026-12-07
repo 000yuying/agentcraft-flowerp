@@ -28,3 +28,6 @@ target/
 /frontend/playwright-report/
 
 .local/
+
+.cache/
+*.dump

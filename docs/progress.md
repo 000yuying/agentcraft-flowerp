@@ -42,3 +42,9 @@ ERP-S003 接續實作：新增商品／入庫紀錄及角色欄位 Migration，�
 Vue 入庫、operator／viewer 登入、Token 輪替／到期／撤銷、原鍵重試與合成商品 CLI 已整合。完整 Go 測試、vet、Vue 建置、6 項真實桌面手機 E2E 及四連線 race 驗證通過；交付服務 8035 /inventory 供人工驗收，尚未核准或部署。詳細重跑與限制見 docs/ai/ERP-S003.md。
 
 續作補上登入失效後返回登入與保留原鍵重試，8 項桌面／手機 E2E 重跑通過；完整 Go／vet／建置／四連線 race 及暫存區 Gitleaks 檢查通過。8035 本機驗收服務已啟動並確認 HTTP 200，人工驗收仍待本人操作。
+
+## ERP-S003 效能與備份還原補強（2026-12-07）
+
+feat/ERP-S003-perf-backup 新增可重跑的 Action 效能量測、備份／臨時庫還原與完整比對及還原後入庫驗證。效能資料量與輪數固定並保存逐筆 JSON，沒有預填數值或設定通過門檻。文件見 docs/performance/ERP-S003-baseline.md、docs/operations/backup-restore.md。
+
+3 項 Node 反向測試、純 Go 統計測試及兩項規範引用檢查通過。釋放磁碟空間後，完整 go vet、go build、go test ./... 通過。真實 PostgreSQL 18.3 實測 1 輪：1／4／16 並行成功吞吐量 306／417／481 次／秒、0 錯誤、庫存核對一致；單筆 p50 3.14 ms，16 並行 p99 164.48 ms；冪等重送 p50 1.68 ms。備份還原完整比對、還原後入庫，以及目標庫已存在、缺少 DATABASE_URL、備份檔不存在三項反向案例通過。未設效能門檻；未合併、發布或人工驗收。
