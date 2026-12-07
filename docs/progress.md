@@ -48,3 +48,7 @@ Vue 入庫、operator／viewer 登入、Token 輪替／到期／撤銷、原鍵�
 feat/ERP-S003-perf-backup 新增可重跑的 Action 效能量測、備份／臨時庫還原與完整比對及還原後入庫驗證。效能資料量與輪數固定並保存逐筆 JSON，沒有預填數值或設定通過門檻。文件見 docs/performance/ERP-S003-baseline.md、docs/operations/backup-restore.md。
 
 3 項 Node 反向測試、純 Go 統計測試及兩項規範引用檢查通過。釋放磁碟空間後，完整 go vet、go build、go test ./... 通過。真實 PostgreSQL 18.3 實測 1 輪：1／4／16 並行成功吞吐量 306／417／481 次／秒、0 錯誤、庫存核對一致；單筆 p50 3.14 ms，16 並行 p99 164.48 ms；冪等重送 p50 1.68 ms。備份還原完整比對、還原後入庫，以及目標庫已存在、缺少 DATABASE_URL、備份檔不存在三項反向案例通過。未設效能門檻；未合併、發布或人工驗收。
+
+## ERP-S003 OpenAPI 契約補齊（2026-12-07）
+
+補齊 OpenAPI 3.1 的版本及廣播授權端點、認證、請求／回應與實際錯誤；新增不依賴資料庫的正式路由雙向契約測試，6 個 JSON API 操作一致。契約／差異／篩選測試、gofmt、go vet 與兩項規範檢查通過；未跑資料庫整合測試、未提交或發布。細節見 docs/ai/ERP-S003.md 本日 OpenAPI 小節；Portal 全域索引交由派工者同步，人工驗收仍待辦。

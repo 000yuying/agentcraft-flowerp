@@ -13,3 +13,13 @@
 建立自己的入庫員：在 backend 執行 `go run . inventory:create-user`，互動輸入電子郵件、operator 角色及密碼；viewer 只能查詢。`go run . inventory:seed-demo` 會先確認再新增合成商品，保留既有庫存。沒有預設正式帳密。登入 Token 一小時到期；重新登入會撤銷舊 Token，登出立即撤銷目前 Token。
 
 入庫頁可選商品及數量，完成後顯示後端庫存；連線結果不明時保留原冪等鍵，重新登入後可原鍵重試，避免重複入庫。不要為未知結果任意改鍵再送。驗證及限制見 docs/ai/ERP-S003.md；目前仍待人工驗收，尚未部署或完成整套 ERP。
+
+## API 契約
+
+API 規格位於 [docs/api/openapi.json](docs/api/openapi.json)，採 OpenAPI 3.1。於 `backend/` 執行不依賴資料庫的契約測試：
+
+```sh
+GOCACHE=$PWD/.cache/go-build GOPROXY=off GOFLAGS=-mod=mod go test ./tests/feature -run 'OpenAPI|Contract' -v
+```
+
+測試透過正式應用程式的 `route:list --json` 雙向核對路徑與方法，涵蓋 `/api/` 及框架 JSON 廣播授權 `/broadcasting/auth`；排除 fallback 與自動 HEAD／OPTIONS。此測試驗證路由覆蓋與規格版本，尚非完整請求／回應 schema 驗證或資料庫整合驗收。

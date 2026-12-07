@@ -56,3 +56,23 @@ ERP-S003 接續實作：新增商品／入庫紀錄及角色欄位 Migration，�
 沙箱無法連線 PostgreSQL，真實量測由派工者於沙箱外執行：效能 1 輪 0 錯誤（1／4／16 並行 306／417／481 次／秒，單筆 p50 3.14 ms），備份還原比對、還原後入庫與三項反向案例通過，詳見效能基準與備份還原文件。未推送、開 PR、合併或部署。依本輪只修改此 worktree 限制，Portal workspace-management 全域索引未改動，交由派工者同步本段實際結果；人工驗收仍待辦。
 
 提交阻礙：Git worktree 索引寫入遭沙箱拒絕；申請提高權限回傳 approval request failed，尚未暫存或產生本輪 Commit。所有修改仍保留於本 worktree，需派工者完成差異審閱與本機提交。最終差異空白檢查及新增檔案的私人路徑／連線憑證模式檢查未發現問題，.cache 與 dump 忽略規則已核對。
+
+## 2026-12-07 OpenAPI 契約補齊
+
+於 feat/ERP-S003-perf-backup 補齊 OpenAPI 3.1.0 的 GET /api/version、各操作的認證與回應 schema，校正商品查詢不存在的入庫錯誤；補齊登入／登出內部錯誤、請求解析 400／413、登入 429 與入庫 401／403／404／409／422。新增 Web 工作階段認證的 POST /broadcasting/auth 契約：此框架端點實際回傳 JSON，因此即使不在 /api/ 仍納入；入庫 Bearer 登入不建立 Web 工作階段，非 Reverb 連線無法簽署授權。錯誤 schema 依框架 JSON 格式，廣播端點以 Accept: application/json 為準。
+
+新增 backend/tests/feature/openapi_contract_test.go，使用 v0.2.0 正式 laraveltest.New 與 Client.Command("route:list --json") 取得應用程式實際路由；依據框架 command_test.go 的 TestRouteListFiltersAndPrintsJSON、laraveltest/command.go 與 router.go 核對，不解析原始碼，不手寫預期路由清單，也未使用 tests.New／RefreshDatabase。保留所有 /api/ 與 /broadcasting/auth 操作；排除 methods 為空、{fallback...} 及自動 HEAD／OPTIONS。規格僅讀 paths 的八種 HTTP 操作鍵，統一方法大小寫與 {id...}／{id} 後雙向比對；單元測試涵蓋缺少、多出、一致與篩選規則。
+
+README 補上規格位置與重跑指令；engineering-standard.lock.json 僅新增頂層 api.openapi，其他欄位值未變。本 Repo 鎖定的規範快照沒有 docs/quality/api-contract.md，因此依本輪使用者提供的 STD-S006 要點執行，未修改規範快照。
+
+實際驗證（Go 指令均於 backend/，使用 GOCACHE=$PWD/.cache/go-build GOPROXY=off GOFLAGS=-mod=mod）：
+
+- `gofmt -w tests/feature/openapi_contract_test.go`：完成，無錯誤輸出。
+- `go test ./tests/feature -run 'OpenAPI|Contract' -v`：通過；6 個實際 JSON API 操作一致，3 個頂層測試及差異測試的 3 個子案例通過。
+- `go vet ./...`：通過，無輸出。
+- 根目錄 `node scripts/check-standard.mjs`：輸出「工程規範引用 0.2.1：一致。」。
+- 根目錄 `node workspace-packages/engineering-standard/scripts/check.mjs`：輸出「工程規範 0.2.1：內容與格式檢查通過。」。
+
+本輪未執行需 PostgreSQL 的整套測試，未宣稱整合驗收通過；契約測試僅核對版本與操作集合，schema 依 handler 與框架原始碼人工核對，尚未導入完整 OpenAPI schema 驗證器。未下載套件、連網、提交、推送、開 PR、合併或發布。Portal workspace-management 不在本輪可寫範圍，由派工者同步此節及專案進度；產品人工驗收仍待辦。
+
+派工者沙箱外技術驗收：同一組 Go 環境變數下，契約測試、`go vet ./...` 與完整 `go test ./...`（使用本專案 backend/.env 的資料庫設定）均通過。故意失敗驗證：暫時刪除規格的 GET /api/version 並加入假路徑 GET /api/fake/{id}（附 parameters 欄位），契約測試失敗並列出「實作有、規格沒有：[GET /api/version]」與「規格有、實作沒有：[GET /api/fake/{id}]」，parameters 未被誤當方法；還原規格後重跑通過。/up 為框架 HTML 健康檢查頁，不屬 JSON API，依篩選規則排除。
