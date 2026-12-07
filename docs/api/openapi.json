@@ -3,7 +3,7 @@
   "info": {
     "title": "FlowERP 入庫 API",
     "version": "0.1.0",
-    "description": "ERP-S003 開發中契約；人工驗收待辦。 錯誤沿用官方框架 JSON message／驗證 errors；API Token 僅儲存 SHA-256 雜湊，簽發與撤銷流程仍在開發。"
+    "description": "ERP-S003 開發中契約；人工驗收待辦。登入發出一小時有效 Token；每位使用者保留一組，重新登入撤銷舊 Token，登出撤銷目前 Token。資料庫僅保存 SHA-256 雜湊。"
   },
   "servers": [
     {
@@ -21,27 +21,53 @@
         "summary": "查詢商品與後端權威庫存",
         "responses": {
           "200": {
-            "description": "成功；庫存以十進位字串回傳"
+            "description": "成功；庫存以十進位字串回傳",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      }
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
-            "description": "未登入或憑證無效"
-          },
-          "403": {
-            "description": "沒有入庫權限"
-          },
-          "404": {
-            "description": "商品不存在"
-          },
-          "409": {
-            "description": "同操作者的冪等鍵內容衝突"
-          },
-          "422": {
-            "description": "輸入不符合規則"
+            "description": "未登入或憑證無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "500": {
-            "description": "內部錯誤；不回傳敏感細節"
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "description": "不接收請求主體；依 id 排序，最多回傳 100 筆商品。viewer 亦可查詢。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/receipts": {
@@ -49,25 +75,102 @@
         "summary": "建立或重送入庫",
         "responses": {
           "200": {
-            "description": "成功；庫存以十進位字串回傳"
+            "description": "建立或重送同一筆入庫",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Receipt"
+                    }
+                  }
+                }
+              }
+            }
           },
           "401": {
-            "description": "未登入或憑證無效"
+            "description": "未登入或憑證無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "403": {
-            "description": "沒有入庫權限"
+            "description": "沒有入庫權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
-            "description": "商品不存在"
+            "description": "商品不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "409": {
-            "description": "同操作者的冪等鍵內容衝突"
+            "description": "同操作者的冪等鍵內容衝突，或庫存上限／既有庫存不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "422": {
-            "description": "輸入不符合規則"
+            "description": "輸入不符合規則",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
           },
           "500": {
-            "description": "內部錯誤；不回傳敏感細節"
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求主體無法讀取或 JSON／表單格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求主體或解析欄位超過框架限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -79,7 +182,8 @@
               "type": "string",
               "minLength": 8,
               "maxLength": 128
-            }
+            },
+            "description": "8～128 位元組，前後不得含空白；同操作者同鍵同內容回傳原流水，保留原鍵重試。"
           }
         ],
         "requestBody": {
@@ -88,6 +192,366 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReceiptInput"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/session": {
+      "post": {
+        "summary": "登入並輪替 Token",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 255
+                  },
+                  "password": {
+                    "type": "string",
+                    "maxLength": 1024,
+                    "minLength": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "登入成功；Token 一小時有效，輪替舊 Token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "token",
+                    "expires_at",
+                    "user"
+                  ],
+                  "properties": {
+                    "token": {
+                      "type": "string",
+                      "pattern": "^[0-9a-f]{64}$"
+                    },
+                    "expires_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "user": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "role"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "integer",
+                          "format": "int64"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "role": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止快取"
+              }
+            }
+          },
+          "401": {
+            "description": "帳密錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "登入限流：每分鐘五次，回傳 Retry-After",
+            "headers": {
+              "Retry-After": {
+                "description": "重試前需等待的秒數",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "資料庫或內部處理失敗",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求主體無法讀取或 JSON／表單格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求主體或解析欄位超過框架限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "登出並撤銷 Token",
+        "responses": {
+          "200": {
+            "description": "登出成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "logged_out"
+                  ],
+                  "properties": {
+                    "logged_out": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止快取"
+              }
+            }
+          },
+          "401": {
+            "description": "Token 無效、過期或已撤銷",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "資料庫或內部處理失敗",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "不接收請求主體；撤銷目前 Bearer Token。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
+      }
+    },
+    "/api/version": {
+      "get": {
+        "summary": "查詢框架回報版本",
+        "description": "不接收請求主體；回傳 laravel.Version，並非 Go 模組鎖定版本。",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "laravel"
+                  ],
+                  "properties": {
+                    "laravel": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/broadcasting/auth": {
+      "post": {
+        "summary": "框架廣播私人頻道授權",
+        "description": "Web 中介層的 JSON 授權端點；目前僅註冊 private-example-channel。需 Web 工作階段及 CSRF 保護；入庫登入不建立 Web 工作階段。非 Reverb 連線拒絕授權。錯誤 schema 以 Accept: application/json 為準。",
+        "security": [
+          {
+            "sessionCookie": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-TOKEN",
+            "description": "Web 工作階段的 CSRF Token",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "socket_id",
+                  "channel_name"
+                ],
+                "properties": {
+                  "socket_id": {
+                    "type": "string"
+                  },
+                  "channel_name": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reverb 連線授權成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "auth"
+                  ],
+                  "properties": {
+                    "auth": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "缺少欄位、socket 或頻道格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "未登入、頻道不符、來源不符或連線無法簽署授權",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "419": {
+            "description": "CSRF Token 不符",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "工作階段或廣播設定等內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求主體或解析欄位超過框架限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
           }
@@ -100,6 +564,12 @@
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer"
+      },
+      "sessionCookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "laravel_session",
+        "description": "Web 工作階段認證；不使用入庫 Bearer Token。實際 Cookie 名稱可由設定覆寫。"
       }
     },
     "schemas": {
@@ -118,6 +588,95 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1000000
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ValidationError": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Error"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "errors": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "Product": {
+        "type": "object",
+        "required": [
+          "id",
+          "sku",
+          "name",
+          "stock"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "stock": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
+          }
+        }
+      },
+      "Receipt": {
+        "type": "object",
+        "required": [
+          "id",
+          "user_id",
+          "product_id",
+          "quantity",
+          "stock_after"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "product_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "stock_after": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$"
           }
         }
       }

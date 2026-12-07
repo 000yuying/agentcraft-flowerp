@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 node_modules/
+node_modules
 vendor/
 dist/
 .DS_Store
@@ -22,3 +23,11 @@ target/
 *.db-*
 /backend/storage/logs/
 /backend/storage/framework/
+
+/frontend/test-results/
+/frontend/playwright-report/
+
+.local/
+
+.cache/
+*.dump

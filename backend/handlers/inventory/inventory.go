@@ -9,6 +9,7 @@ import (
 	"app/models"
 	stock "app/support/inventory"
 	"go.laravel.com/auth"
+	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/model"
 	"go.laravel.com/validation"
@@ -22,7 +23,7 @@ func User(r *web.Request) (*models.User, error) {
 		return nil, nil
 	}
 	sum := sha256.Sum256([]byte(token))
-	user, err := model.Query[models.User]().Where("api_token_hash", "=", hex.EncodeToString(sum[:])).First(r)
+	user, err := model.Query[models.User]().Where("api_token_hash", "=", hex.EncodeToString(sum[:])).Where("api_token_expires_at", ">", date.Now(r)).First(r)
 	return auth.Found(&user, err)
 }
 

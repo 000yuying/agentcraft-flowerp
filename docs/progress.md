@@ -37,3 +37,18 @@ ERP-S003 接續實作：新增商品／入庫紀錄及角色欄位 Migration，�
 ## ERP-S003 資料庫及 API 驗證
 入庫 Migration、交易 Action、商品與入庫 API 已實作；3 項 PostgreSQL 交易整合與 3 項 HTTP 測試通過，完整 go test ./... 通過。已驗證授權、同內容重送、不同內容衝突、小數／零識別值與寫入失敗回滾；登入／Token 簽發撤銷、真實多連線併發、Vue、E2E 與效能基準仍未完成。
 本機 PostgreSQL 5440 僅作隔離測試；未將 Migration 套用到既有開發資料庫。測試重現並修正 ORM 欄位對應；錯誤回應沿用框架格式，庫存使用十進位字串避免前端精度遺失。交易期限為五秒，後續以實際量測評估。API 契約位於 docs/api/openapi.json。
+
+## ERP-S003 本輪可操作流程
+Vue 入庫、operator／viewer 登入、Token 輪替／到期／撤銷、原鍵重試與合成商品 CLI 已整合。完整 Go 測試、vet、Vue 建置、6 項真實桌面手機 E2E 及四連線 race 驗證通過；交付服務 8035 /inventory 供人工驗收，尚未核准或部署。詳細重跑與限制見 docs/ai/ERP-S003.md。
+
+續作補上登入失效後返回登入與保留原鍵重試，8 項桌面／手機 E2E 重跑通過；完整 Go／vet／建置／四連線 race 及暫存區 Gitleaks 檢查通過。8035 本機驗收服務已啟動並確認 HTTP 200，人工驗收仍待本人操作。
+
+## ERP-S003 效能與備份還原補強（2026-12-07）
+
+feat/ERP-S003-perf-backup 新增可重跑的 Action 效能量測、備份／臨時庫還原與完整比對及還原後入庫驗證。效能資料量與輪數固定並保存逐筆 JSON，沒有預填數值或設定通過門檻。文件見 docs/performance/ERP-S003-baseline.md、docs/operations/backup-restore.md。
+
+3 項 Node 反向測試、純 Go 統計測試及兩項規範引用檢查通過。釋放磁碟空間後，完整 go vet、go build、go test ./... 通過。真實 PostgreSQL 18.3 實測 1 輪：1／4／16 並行成功吞吐量 306／417／481 次／秒、0 錯誤、庫存核對一致；單筆 p50 3.14 ms，16 並行 p99 164.48 ms；冪等重送 p50 1.68 ms。備份還原完整比對、還原後入庫，以及目標庫已存在、缺少 DATABASE_URL、備份檔不存在三項反向案例通過。未設效能門檻；未合併、發布或人工驗收。
+
+## ERP-S003 OpenAPI 契約補齊（2026-12-07）
+
+補齊 OpenAPI 3.1 的版本及廣播授權端點、認證、請求／回應與實際錯誤；新增不依賴資料庫的正式路由雙向契約測試，6 個 JSON API 操作一致。契約／差異／篩選測試、gofmt、go vet 與兩項規範檢查通過；未跑資料庫整合測試、未提交或發布。細節見 docs/ai/ERP-S003.md 本日 OpenAPI 小節；Portal 全域索引交由派工者同步，人工驗收仍待辦。
