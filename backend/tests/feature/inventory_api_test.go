@@ -22,7 +22,10 @@ func TestInventoryAPIBearerTokenAndReplay(t *testing.T) {
 	user := client.Create(factories.User)
 	token := strings.Repeat("test-fixture-only-", 4)
 	sum := sha256.Sum256([]byte(token))
-	if _, err := db.Exec(client.Context(), "update users set inventory_role='operator', api_token_hash=?,api_token_expires_at=? where id=?", hex.EncodeToString(sum[:]), date.Now(client.Context()).Add(time.Hour), user.ID); err != nil {
+	if _, err := db.Exec(client.Context(), "insert into api_tokens(token_hash,expires_at,user_id) values (?,?,?)", hex.EncodeToString(sum[:]), date.Now(client.Context()).Add(time.Hour), user.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(client.Context(), "update users set inventory_role='operator' where id=?", user.ID); err != nil {
 		t.Fatal(err)
 	}
 	product, err := db.SelectOne[struct{ ID int64 }](client.Context(), "insert into products(sku,name,stock) values ('api-sku','合成 API 商品',10) returning id")

@@ -25,6 +25,14 @@ jobs:
         with:
           go-version: '1.27.4'
           cache-dependency-path: backend/go.sum
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      # 首頁直接讀 frontend/dist/index.html，測試前需先建置前端
+      - run: npm ci && npm run build
+        working-directory: frontend
       - run: go mod verify
       - run: go run . key:generate
       - run: go run . migrate

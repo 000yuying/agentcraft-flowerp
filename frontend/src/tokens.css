@@ -1,0 +1,88 @@
+:root {
+  --ac-brand:#0F766E;
+  --ac-brand-text:#FFFFFF;
+  --ac-bg:#FFFFFF;
+  --ac-surface:#F6F7F9;
+  --ac-border:#D9DDE3;
+  --ac-border-strong:#7D858F;
+  --ac-text:#1F2329;
+  --ac-muted:#59626E;
+  --ac-success:#1B7A4B;
+  --ac-warning:#8A5A00;
+  --ac-danger:#C42B2B;
+  --ac-info:#1F6AB0;
+  --ac-focus:var(--ac-info);
+  --ac-font:"Taipei Sans TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+  --ac-fs-xs:12px;
+  --ac-fs-sm:14px;
+  --ac-fs-md:16px;
+  --ac-fs-lg:20px;
+  --ac-fs-xl:24px;
+  --ac-fs-2xl:32px;
+  --ac-space-1:4px;
+  --ac-space-2:8px;
+  --ac-space-3:12px;
+  --ac-space-4:16px;
+  --ac-space-6:24px;
+  --ac-space-8:32px;
+  --ac-space-12:48px;
+  --ac-space-16:64px;
+  --ac-radius-sm:4px;
+  --ac-radius-md:8px;
+  --ac-radius-lg:12px;
+  --ac-shadow-1:0 1px 3px #1F23290A;
+  --ac-shadow-2:0 4px 16px #1F232914;
+  --ac-touch:44px;
+  --ac-sidebar:224px;
+  --ac-content:1600px;
+  --ac-login:440px;
+  --ac-table:720px;
+  --ac-focus-width:2px;
+  --ac-border-width:1px;
+  --ac-chart-height:280px;
+  --ac-activity-height:360px;
+  --ac-art-height:144px;
+  --ac-skeleton-height:240px;
+  --ac-avatar:40px;
+  --ac-illustration-shadow:#1F232914;
+  --ac-illustration-light:#FFFFFF66;
+  --ac-illustration-paper:#FFFFFF;
+  --ac-illustration-dark:#0B4E49;
+}
+:root[data-theme=dark] {
+  --ac-brand:#2DD4BF;
+  --ac-brand-text:#121418;
+  --ac-bg:#121418;
+  --ac-surface:#1C1F24;
+  --ac-border:#343A42;
+  --ac-border-strong:#6B737D;
+  --ac-text:#E8EAED;
+  --ac-muted:#A3ABB5;
+  --ac-success:#4CC38A;
+  --ac-warning:#E8AC4A;
+  --ac-danger:#FF7B72;
+  --ac-info:#6CB6FF;
+}
+@media(prefers-color-scheme:dark) {
+  :root:not([data-theme=light]) {
+    --ac-brand:#2DD4BF;
+    --ac-brand-text:#121418;
+    --ac-bg:#121418;
+    --ac-surface:#1C1F24;
+    --ac-border:#343A42;
+    --ac-border-strong:#6B737D;
+    --ac-text:#E8EAED;
+    --ac-muted:#A3ABB5;
+    --ac-success:#4CC38A;
+    --ac-warning:#E8AC4A;
+    --ac-danger:#FF7B72;
+    --ac-info:#6CB6FF;
+  }
+}
+:root {
+  --ac-brand-soft:color-mix(in srgb,var(--ac-brand) 10%,var(--ac-bg));
+  --ac-success-soft:color-mix(in srgb,var(--ac-success) 10%,var(--ac-bg));
+  --ac-warning-soft:color-mix(in srgb,var(--ac-warning) 10%,var(--ac-bg));
+  --ac-danger-soft:color-mix(in srgb,var(--ac-danger) 10%,var(--ac-bg));
+  --ac-info-soft:color-mix(in srgb,var(--ac-info) 10%,var(--ac-bg));
+}

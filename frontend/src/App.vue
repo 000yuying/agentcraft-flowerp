@@ -1,100 +1,76 @@
 <script setup lang="ts">
-import {computed,ref} from 'vue';
-import {ApiError,describeError,request,type Product,type Receipt,type Session} from './api';
-const email=ref(''),password=ref(''),session=ref<Session|null>(null),products=ref<Product[]>([]);
-const selected=ref<number|null>(null),quantity=ref(1),busy=ref(false),error=ref(''),updated=ref('');
-const completed=ref<Receipt|null>(null);
-type Pending={product_id:number;quantity:number;key:string};
-const pending=ref<Pending|null>(null);
-const canReceive=computed(()=>session.value?.user.role==='operator');
-const storageKey=()=>`flowerp.pending.receipt.${session.value!.user.id}`;
-function savePending(value:Pending|null){
- if(value)sessionStorage.setItem(storageKey(),JSON.stringify(value));else sessionStorage.removeItem(storageKey());
- pending.value=value;
-}
-async function loadProducts(){
- const result=await request<{data:Product[]}>('/products',session.value!.token);
- products.value=result.data;updated.value=new Date().toLocaleString('zh-TW');
- if(selected.value===null)selected.value=result.data[0]?.id??null;
-}
-async function login(){
- busy.value=true;error.value='';
- try{
-  session.value=await request<Session>('/session',null,'POST',{email:email.value,password:password.value});
-  password.value='';completed.value=null;
-  const saved=sessionStorage.getItem(storageKey());
-  pending.value=null;
-  if(saved){
-   try{
-    const item=JSON.parse(saved);
-    if(Number.isSafeInteger(item.product_id)&&Number.isInteger(item.quantity)&&item.quantity>=1&&item.quantity<=1000000&&typeof item.key==='string'&&item.key.length>=8&&item.key.length<=128){pending.value=item;selected.value=item.product_id;quantity.value=item.quantity}
-   }catch{error.value='先前待確認資料無法讀取，請先聯絡管理人員查核入庫紀錄。'}
-  }
-  await loadProducts();
- }catch(cause){error.value=describeError(cause)}finally{busy.value=false}
-}
-async function logout(){
- busy.value=true;error.value='';
- try{await request('/session',session.value!.token,'DELETE');session.value=null;products.value=[];completed.value=null;pending.value=null;selected.value=null}
- catch(cause){error.value=describeError(cause);if(cause instanceof ApiError&&cause.status===401)session.value=null}
- finally{busy.value=false}
-}
-async function refresh(){
- busy.value=true;error.value='';try{await loadProducts()}catch(cause){handleAuthenticatedError(cause)}finally{busy.value=false}
-}
-function handleAuthenticatedError(cause:unknown){
- error.value=describeError(cause);
- if(cause instanceof ApiError&&cause.status===401){session.value=null;products.value=[];completed.value=null}
-}
-async function receive(){
- if(!session.value||!canReceive.value||busy.value||completed.value)return;
- error.value='';busy.value=true;
- try{
-  if(!pending.value){
-   if(selected.value===null||!Number.isInteger(quantity.value)||quantity.value<1||quantity.value>1000000)throw new ApiError(422,'invalid_receipt');
-   savePending({product_id:selected.value,quantity:quantity.value,key:crypto.randomUUID()});
-  }
-  const operation=pending.value!;
-  const response=await request<{data:Receipt}>('/receipts',session.value.token,'POST',{product_id:operation.product_id,quantity:operation.quantity},operation.key);
-  completed.value=response.data;savePending(null);
-  try{await loadProducts()}catch{error.value='入庫已完成，但商品列表更新失敗。請重新查詢庫存，無須再入庫。'}
- }catch(cause){
-  handleAuthenticatedError(cause);
- }finally{busy.value=false}
-}
-function nextReceipt(){completed.value=null;quantity.value=1;error.value=''}
+import {computed,onMounted,onUnmounted,ref,watch} from 'vue';
+import {request,describeError,type Session} from './api';
+import {workspace as w,refresh,fail,api,operator,readPending} from './workspace';
+import DashboardView from './views/DashboardView.vue';
+import InventoryView from './views/InventoryView.vue';
+import OrdersView from './views/OrdersView.vue';
+import CreateOrderView from './views/CreateOrderView.vue';
+import ReceivingView from './views/ReceivingView.vue';
+import DetailView from './views/DetailView.vue';
+const route=ref(location.hash.slice(1)||'/dashboard');
+const menu=ref(false),menuButton=ref<HTMLButtonElement|null>(null),drawer=ref<HTMLElement|null>(null);
+const email=ref(''),password=ref('');
+const search=ref('');
+const recovery=ref<'order'|'receive'|null>(null);
+const theme=ref(localStorage.getItem('flowerp.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+const nav=[{path:'/dashboard',title:'儀表板',icon:'▦'},{path:'/inventory',title:'庫存',icon:'▤'},{path:'/receipts',title:'入庫單',icon:'▧'},{path:'/receiving',title:'點收入庫',icon:'⌗'},{path:'/products',title:'商品',icon:'◇'}];
+const page=computed(()=>route.value.split('?')[0]??'/dashboard');
+const knownPage=computed(()=>['/','/login',...nav.map(n=>n.path),'/receipts/new'].includes(page.value)||/^\/receipts\/[1-9]\d*$/.test(page.value)||/^\/receiving\/[^/]+$/.test(page.value));
+watch(()=>w.session,session=>{if(!session&&knownPage.value){history.replaceState(null,'',location.pathname+'#/login');route.value='/login'}else if(route.value==='/login'||!location.hash){history.replaceState(null,'',location.pathname+'#/dashboard');route.value='/dashboard'}},{immediate:true});
+const title=computed(()=>page.value==='/receipts/new'?'建立預計入庫單':page.value.startsWith('/receipts/')?'入庫單明細':nav.find(n=>page.value.startsWith(n.path))?.title??'找不到頁面');
+const inventoryQuery=computed(()=>new URLSearchParams(route.value.split('?')[1]).get('q')??'');
+function changed(){route.value=location.hash.slice(1)||'/dashboard';if(route.value==='/'||route.value==='/login'&&w.session){route.value=w.session?'/dashboard':'/login';history.replaceState(null,'',location.pathname+'#'+route.value)};menu.value=false;if(w.session)w.error='';document.getElementById('main')?.focus()}
+function toggleTheme(){theme.value=theme.value==='light'?'dark':'light';document.documentElement.dataset.theme=theme.value;localStorage.setItem('flowerp.theme',theme.value)}
+function closeMenu(){menu.value=false;menuButton.value?.focus()}
+function keyboard(e:KeyboardEvent){if(!menu.value)return;if(e.key==='Escape')closeMenu();if(e.key==='Tab'){const items=drawer.value?.querySelectorAll<HTMLElement>('a,button');if(!items?.length)return;const first=items[0]!,last=items[items.length-1]!;if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}}
+async function openMenu(){menu.value=true;setTimeout(()=>drawer.value?.querySelector('button')?.focus(),0)}
+async function login(){w.error='';w.busy=true;try{w.session=await request<Session>('/session',null,'POST',{email:email.value,password:password.value});password.value='';try{recovery.value=readPending('order')?'order':readPending('receive')?'receive':null}catch{recovery.value=null}if(!location.hash||location.hash==='#main')location.hash='/dashboard';await refresh()}catch(e){w.error=describeError(e)}finally{w.busy=false}}
+async function logout(){w.error='';try{await api('/session','DELETE');w.session=null;w.products=[];w.dashboard=null}catch(e){fail(e)}}
+function skipMain(){document.getElementById('main')?.focus()}
+function submitSearch(){location.hash='/inventory?q='+encodeURIComponent(search.value)}
+onMounted(()=>{document.documentElement.dataset.theme=theme.value;if(w.session)void refresh();window.addEventListener('hashchange',changed);window.addEventListener('keydown',keyboard)});
+onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeEventListener('keydown',keyboard)});
 </script>
 <template>
- <a class="skip" href="#main">跳至主要內容</a>
- <main id="main" tabindex="-1">
-  <header><p class="eyebrow">FlowERP</p><h1>進貨入庫</h1><p>記錄商品到貨，確認後端庫存與入庫結果。</p></header>
-  <p v-if="error" role="alert" class="error">{{error}}</p>
-  <section v-if="!session" aria-labelledby="login-title">
-   <h2 id="login-title">登入</h2><p>請使用管理人員建立的帳號，系統沒有預設帳密。</p>
-   <form @submit.prevent="login">
-    <label>電子郵件<input v-model="email" type="email" autocomplete="username" required maxlength="255"></label>
-    <label>密碼<input v-model="password" type="password" autocomplete="current-password" required></label>
-    <button :disabled="busy">{{busy?'處理中…':'登入'}}</button>
-   </form>
-  </section>
-  <template v-else>
-   <section class="identity"><p>{{session.user.name}} · {{canReceive?'入庫員':'檢視者'}}</p><button type="button" :disabled="busy" @click="logout">登出</button></section>
-   <section aria-labelledby="products-title"><div class="section-heading"><h2 id="products-title">商品庫存</h2><button type="button" :disabled="busy" @click="refresh">重新查詢庫存</button></div>
-    <p>最後查詢：{{updated||'尚未取得'}}</p>
-    <ul class="products"><li v-for="product in products" :key="product.id"><h3>{{product.name}}</h3><p>商品編號：{{product.sku}}</p><p>後端庫存：<strong>{{product.stock}}</strong></p></li></ul>
-    <p v-if="products.length===0">尚未取得商品，請確認管理人員已建立商品或重新查詢。</p>
-   </section>
-   <section v-if="canReceive" aria-labelledby="receipt-title"><h2 id="receipt-title">新增入庫</h2>
-    <div v-if="completed" role="status"><h3>入庫完成</h3><p>入庫單號：{{completed.id}}</p><p>入庫數量：{{completed.quantity}}；本筆完成後庫存：{{completed.stock_after}}</p><button type="button" @click="nextReceipt">新增另一筆入庫</button></div>
-    <form v-else @submit.prevent="receive">
-     <p v-if="pending" class="notice" role="status">有一筆結果待確認。重試會使用原識別碼，確認前保持商品及數量不變。若需重新登入，請使用同一操作者帳號。</p>
-     <label>商品<select v-model="selected" :disabled="busy||!!pending" required><option v-for="product in products" :key="product.id" :value="product.id">{{product.sku}} · {{product.name}}</option></select></label>
-     <label>入庫數量<input v-model.number="quantity" type="number" min="1" max="1000000" step="1" :disabled="busy||!!pending" required></label>
-     <p>每次可入庫 1～1,000,000 件；庫存由後端計算。</p>
-     <button :disabled="busy||products.length===0">{{busy?'處理中…':pending?'重試確認入庫':'確認入庫'}}</button>
-    </form>
-   </section>
-   <section v-else><h2>檢視模式</h2><p>此帳號可以查詢庫存，無法新增入庫。</p></section>
-  </template>
- </main>
+ <a class="skip" href="#main" @click.prevent="skipMain">跳至主要內容</a>
+ <main v-if="!knownPage" class="card empty"><h1>404 找不到頁面</h1><p>此網址不存在。</p><a href="#/">回首頁</a></main>
+ <div v-else-if="!w.session" class="login-page"><main id="main" tabindex="-1" class="card login-card stack">
+  <div class="row between"><div class="brand"><span class="brand-symbol">F</span><span>FlowERP</span></div><button class="icon-button" aria-label="切換深淺色模式" @click="toggleTheme">{{theme==='light'?'☾':'☀'}}</button></div>
+  <div><h1>FlowERP 進貨入庫系統</h1><p class="muted">請使用管理人員建立的帳號登入</p></div>
+  <p v-if="w.error" class="notice danger" role="alert">{{w.error}}</p>
+  <form class="stack" @submit.prevent="login"><label>電子郵件<input v-model="email" type="email" autocomplete="username" required maxlength="255"></label><label>密碼<input v-model="password" type="password" autocomplete="current-password" required></label><button class="primary" :disabled="w.busy">{{w.busy?'登入中…':'登入'}}</button></form>
+  <details class="small muted"><summary>關於此示範</summary>合成示範資料 · ERP-S004 · 尚未部署</details>
+ </main></div>
+ <div v-else class="shell">
+  <div v-if="menu" class="drawer-backdrop" @click="closeMenu"></div>
+  <aside id="navigation" ref="drawer" class="sidebar" :class="{open:menu}" :aria-label="menu?'主要導覽抽屜':'主要導覽'">
+   <button class="drawer-close" aria-label="關閉導覽選單" @click="closeMenu">關閉 ×</button>
+   <a class="brand" href="#/dashboard"><span class="brand-symbol">F</span><span class="brand-text">FlowERP</span></a>
+   <nav><a v-for="n in nav" :key="n.path" :href="'#'+n.path" :aria-label="n.title" :aria-current="page.startsWith(n.path)?'page':undefined"><span aria-hidden="true">{{n.icon}}</span><span class="nav-label">{{n.title}}</span></a><span v-for="n in ['供應商','報表']" :key="n" class="nav-disabled" aria-disabled="true">{{n}}<small>規劃中</small></span></nav>
+   <div class="sidebar-foot"><p>庫存與到貨作業</p><small>每筆數量，以實際點收為準。</small></div>
+  </aside>
+  <div class="content">
+   <header class="topbar">
+    <button ref="menuButton" class="mobile-menu icon-button" aria-label="開啟導覽選單" aria-controls="navigation" :aria-expanded="menu" @click="openMenu">☰</button><h1>{{title}}</h1>
+    <form class="top-search" role="search" @submit.prevent="submitSearch"><label class="sr-only" for="global-search">搜尋商品名稱或編號</label><input id="global-search" v-model="search" type="search" placeholder="搜尋商品名稱、編號…"></form>
+    <a v-if="operator()" href="#/receipts/new" class="button primary new-order">＋ 新增入庫單</a>
+    <div class="identity"><span class="avatar" aria-hidden="true">{{w.session.user.name.slice(0,1)}}</span><div><p>{{w.session.user.name}}</p><small>{{operator()?'入庫員':'檢視者'}}</small></div><button @click="logout">登出</button></div>
+    <button class="icon-button" aria-label="切換深淺色模式" @click="toggleTheme">{{theme==='light'?'☾':'☀'}}</button>
+   </header>
+   <main id="main" tabindex="-1" class="main-content" :aria-busy="w.busy">
+    <div v-if="w.error" role="alert" class="notice danger row between"><p>{{w.error}}</p><button :disabled="w.busy" @click="refresh">重新載入</button></div>
+    <p v-if="recovery" class="notice warning">先前有一筆結果待確認。<a :href="recovery==='order'?'#/receipts/new':'#/receiving'" @click="recovery=null">前往原內容重試 →</a></p>
+    <div v-if="w.loading&&!w.dashboard" role="status" class="stack"><p>正在取得最新資料…</p><div class="skeleton"></div></div>
+    <DashboardView v-else-if="page==='/dashboard'"/>
+    <InventoryView v-else-if="page==='/inventory'||page==='/products'" :key="page" :cards="page==='/products'" :query="inventoryQuery" :low="route.includes('low=1')"/>
+    <CreateOrderView v-else-if="page==='/receipts/new'"/>
+    <OrdersView v-else-if="page==='/receipts'" :pending="route.includes('status=pending')"/>
+    <DetailView v-else-if="page.startsWith('/receipts/')" :key="page" :id="Number(page.split('/')[2])"/>
+    <ReceivingView v-else-if="page.startsWith('/receiving')" :key="page" :number="decodeURIComponent(page.split('/')[2]??'')"/>
+    <div v-else class="card empty">找不到此頁面。<a href="#/dashboard">返回儀表板</a></div>
+   </main>
+   <footer class="footer"><details><summary>關於此示範</summary><p>資料由本機合成示範資料建立，非真實交易。任務 ERP-S004；尚未部署，待人工驗收。儲位只記錄入庫位置，尚未提供分儲位庫存與容量管理。</p></details></footer>
+  </div>
+ </div>
 </template>

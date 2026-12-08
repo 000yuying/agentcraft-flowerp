@@ -1,7 +1,10 @@
 package routes
 
 import (
+	"app/handlers/dashboard"
 	"app/handlers/inventory"
+	"app/handlers/orderreceipts"
+	"app/handlers/receiptorders"
 	"app/handlers/sessions"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -17,6 +20,14 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Via(inventory.User)).Delete("/session", sessions.Destroy)
 	route.Middleware(auth.Via(inventory.User)).Get("/products", inventory.Products)
 	route.Middleware(auth.Via(inventory.User)).Post("/receipts", inventory.Store)
+	route.Middleware(auth.Via(inventory.User)).Get("/dashboard", dashboard.Index)
+	route.Middleware(auth.Via(inventory.User)).Get("/suppliers", receiptorders.Suppliers)
+	route.Middleware(auth.Via(inventory.User)).Get("/storage-locations", receiptorders.Locations)
+	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders", receiptorders.Index)
+	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders/lookup", receiptorders.Lookup)
+	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders/{id}", receiptorders.Show)
+	route.Middleware(auth.Via(inventory.User)).Post("/receipt-orders", receiptorders.Store)
+	route.Middleware(auth.Via(inventory.User)).Post("/receipt-orders/{id}/receive", orderreceipts.Store)
 }
 
 func version(*web.Request) *web.Response {

@@ -119,7 +119,7 @@ func (p *SeedInventoryDemo) Run(ctx context.Context, c *console.Console) error {
 	if !confirmed {
 		return nil
 	}
-	_, err = db.Exec(ctx, "insert into products(sku,name,stock) values ('DEMO-ERP-S003-A','合成示範商品 A',0),('DEMO-ERP-S003-B','合成示範商品 B',0) on conflict(sku) do nothing")
+	err = SeedDemo(ctx)
 	if err != nil {
 		return err
 	}

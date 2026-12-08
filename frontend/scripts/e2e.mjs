@@ -10,7 +10,7 @@ const url=new URL(process.env.DATABASE_URL??'');
 if(!['127.0.0.1','localhost'].includes(url.hostname)||!/(?:_erp_s003|_e2e)$/.test(url.pathname))throw new Error('E2E 只允許明確命名的本機獨立驗收資料庫');
 const temporary=await mkdtemp(join(tmpdir(),'flowerp-e2e-'));
 const binary=join(temporary,'app');
-const env={...process.env,APP_ENV:'testing',APP_DEBUG:'false',APP_URL:'http://127.0.0.1:8016',CACHE_STORE:'memory',SESSION_DRIVER:'memory',OTEL_SDK_DISABLED:'true',APP_KEY:'base64:'+randomBytes(32).toString('base64')};
+const env={...process.env,GOCACHE:join(backend,'.cache/go-build'),GOPROXY:'off',GOFLAGS:'-mod=mod',APP_ENV:'testing',APP_DEBUG:'false',APP_URL:'http://127.0.0.1:8016',CACHE_STORE:'memory',SESSION_DRIVER:'memory',OTEL_SDK_DISABLED:'true',APP_KEY:'base64:'+randomBytes(32).toString('base64')};
 function run(command,args,input){
  const result=spawnSync(command,args,{cwd:backend,env,encoding:'utf8',input,timeout:180000,maxBuffer:4*1024*1024});
  if(result.status!==0){

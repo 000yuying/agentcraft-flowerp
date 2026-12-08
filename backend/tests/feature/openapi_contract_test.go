@@ -68,6 +68,7 @@ func TestOpenAPIContract(t *testing.T) {
 func registeredJSONOperations(routes []contractRoute) contractOperations {
 	operations := contractOperations{}
 	for _, route := range routes {
+		// /docs、/docs/openapi.json 與文件資產是規格展示／下載，非業務 JSON API，排除以免規格自我引用。
 		// /api/ 全部納入；框架 /broadcasting/auth 雖在 Web 群組，仍回傳 JSON，亦納入。
 		// 排除沒有方法或含 {fallback...} 的框架 fallback，及自動 HEAD／OPTIONS；不依 handler 名稱排除。
 		if (!strings.HasPrefix(route.URI, "/api/") && route.URI != "/broadcasting/auth") || len(route.Methods) == 0 || strings.Contains(route.URI, "{fallback...") {
@@ -126,10 +127,56 @@ func TestOpenAPIContractRouteFiltering(t *testing.T) {
 	got := registeredJSONOperations([]contractRoute{
 		{"/api/items/{id...}", []string{"get", "HEAD", "OPTIONS"}},
 		{"/api/{fallback...}", []string{"GET"}}, {"/api/empty", nil},
+		{"/docs", []string{"GET"}}, {"/docs/openapi.json", []string{"GET"}}, {"/docs/assets/{asset}", []string{"GET"}},
 		{"/inventory", []string{"GET"}}, {"/broadcasting/auth", []string{"POST"}},
 	})
 	want := contractOperations{"GET /api/items/{id}": true, "POST /broadcasting/auth": true}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("路由篩選不符：%v", got)
+	}
+}
+
+func TestOpenAPISessionAuthenticationContract(t *testing.T) {
+	data, err := os.ReadFile("../../../docs/api/openapi.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var spec struct {
+		Paths map[string]map[string]struct {
+			Security  []map[string][]string `json:"security"`
+			Responses map[string]struct {
+				Content map[string]struct {
+					Schema struct {
+						Required []string `json:"required"`
+					} `json:"schema"`
+				} `json:"content"`
+			} `json:"responses"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(data, &spec); err != nil {
+		t.Fatal(err)
+	}
+	session := spec.Paths["/api/session"]
+	if session["post"].Security == nil || len(session["post"].Security) != 0 {
+		t.Fatal("登入必須明確允許未驗證請求")
+	}
+	security := session["delete"].Security
+	if len(security) != 1 {
+		t.Fatal("登出必須驗證目前 Bearer Token")
+	}
+	if _, ok := security[0]["bearerAuth"]; !ok {
+		t.Fatal("登出缺少 Bearer 驗證契約")
+	}
+	required := session["post"].Responses["200"].Content["application/json"].Schema.Required
+	for _, field := range []string{"token", "expires_at", "user"} {
+		found := false
+		for _, actual := range required {
+			if actual == field {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("登入回應缺少必要欄位 %s", field)
+		}
 	}
 }
