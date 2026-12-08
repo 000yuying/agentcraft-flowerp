@@ -8,7 +8,7 @@
 
 ## ERP-S003 入庫操作
 
-已新增 Vue 入庫介面與帳號登入；使用真實 PostgreSQL，非 Mock。先在 backend 的本機 .env 設定專用資料庫，依 backend/README.md 啟動；從根目錄執行 `npm ci --prefix frontend`、`npm run build --prefix frontend`，再於 backend 執行 `go run . migrate` 與 `go run . serve --host 127.0.0.1 --port 8035`。啟動成功後開啟 http://127.0.0.1:8035/inventory。
+已新增 Vue 入庫介面與帳號登入；使用真實 PostgreSQL，非 Mock。先在 backend 的本機 .env 設定專用資料庫，依 backend/README.md 啟動；從根目錄執行 `npm ci --prefix frontend`、`npm run build --prefix frontend`，再於 backend 執行 `go run . migrate` 與 `go run . serve --host 127.0.0.1`。啟動成功後開啟 http://127.0.0.1:8120/inventory。
 
 建立自己的入庫員：在 backend 執行 `go run . inventory:create-user`，互動輸入電子郵件、operator 角色及密碼；viewer 只能查詢。`go run . inventory:seed-demo` 會先確認再新增合成商品，保留既有庫存。沒有預設正式帳密。登入 Token 一小時到期；同帳號可同時有多個有效 Token，登出只撤銷目前 Token。
 
@@ -33,12 +33,12 @@ GOCACHE=$PWD/.cache/go-build GOPROXY=off GOFLAGS=-mod=mod go test ./tests/featur
 ```sh
 GOCACHE=$PWD/.cache/go-build GOPROXY=off GOFLAGS=-mod=mod go run . migrate
 GOCACHE=$PWD/.cache/go-build GOPROXY=off GOFLAGS=-mod=mod go run . inventory:seed-demo --yes
-GOCACHE=$PWD/.cache/go-build GOPROXY=off GOFLAGS=-mod=mod go run . serve --host 127.0.0.1 --port 8035
+GOCACHE=$PWD/.cache/go-build GOPROXY=off GOFLAGS=-mod=mod go run . serve --host 127.0.0.1
 ```
 
 seed 僅在自己的本機示範資料庫執行；新增 5 家合成供應商、40 項商品（另保留既有 A／B）、24 個儲位及 120 張單據，其中 4 張待確認。固定識別碼與冪等鍵避免重跑重複入帳；不重設既有商品、使用者或單據。示範資料管理員為不可取得登入密碼的專用合成使用者，不提供預設帳密。請沿用帳號建立 CLI 建立自己的 operator／viewer。
 
-在 `frontend/` 執行 `npm test`、`npm run build`；依賴已備妥時不必安裝。後端啟動後開啟 `http://127.0.0.1:8035/inventory#/dashboard`，或執行 `npm run dev` 使用既有 Vite 代理。頁首可搜尋商品、切換深淺色，手機以導覽抽屜操作。
+在 `frontend/` 執行 `npm test`、`npm run build`；依賴已備妥時不必安裝。後端啟動後開啟 `http://127.0.0.1:8120/inventory#/dashboard`，或執行 `npm run dev` 使用既有 Vite 代理。頁首可搜尋商品、切換深淺色，手機以導覽抽屜操作。
 
 新增 API 皆需 Bearer 驗證，完整 OpenAPI 3.1 見 [契約](docs/api/openapi.json)：
 
@@ -59,10 +59,22 @@ seed 僅在自己的本機示範資料庫執行；新增 5 家合成供應商、
 
 ## 首頁與離線 API 文件（ERP-S004 第二輪）
 
-前端建置完成後，開啟 `http://127.0.0.1:8035/` 即進入 FlowERP：未登入顯示 `#/login`，登入成功與已登入回首頁時顯示 `#/dashboard`。登入資料使用 sessionStorage；同分頁重新整理或重新開啟網址會恢復登入，關閉分頁即清除。不存在的網址顯示繁中 404 與回首頁連結。
+前端建置完成後，開啟 `http://127.0.0.1:8120/` 即進入 FlowERP：未登入顯示 `#/login`，登入成功與已登入回首頁時顯示 `#/dashboard`。登入資料使用 sessionStorage；同分頁重新整理或重新開啟網址會恢復登入，關閉分頁即清除。不存在的網址顯示繁中 404 與回首頁連結。
 
-非 production 環境可開啟 [Swagger UI](http://127.0.0.1:8035/docs)，原始規格下載為 [OpenAPI JSON](http://127.0.0.1:8035/docs/openapi.json)。Swagger UI 5.36.0 使用儲存庫內靜態檔，不使用 CDN 或線上規格驗證；授權值不持久保存。規格 `servers` 使用 `/`，Try it out 會呼叫目前主機。`APP_ENV=production` 時文件、規格下載與文件資產皆回 404。
+非 production 環境可開啟 [Swagger UI](http://127.0.0.1:8120/docs)，原始規格下載為 [OpenAPI JSON](http://127.0.0.1:8120/docs/openapi.json)。Swagger UI 5.36.0 使用儲存庫內靜態檔，不使用 CDN 或線上規格驗證；授權值不持久保存。規格 `servers` 使用 `/`，Try it out 會呼叫目前主機。`APP_ENV=production` 時文件、規格下載與文件資產皆回 404。
 
 `/docs`、`/docs/openapi.json` 與 `/docs/assets/*` 為契約展示、下載與靜態資產，非業務 JSON API，雙向契約測試排除並以獨立 feature 測試驗證；其餘 JSON API 仍全數比對。Swagger 靜態檔的 Apache-2.0 授權與聲明保留於 `backend/resources/swagger-ui/LICENSE`、`NOTICE`。
 
 第三輪改用獨立 `api_tokens` 資料表（僅保存 SHA-256 雜湊）。更新後先執行既有 `migrate` 指令；新遷移搬移舊 Token 雜湊及原到期時間，再清空使用者的舊欄位，不延長效期。每次登入各自簽發一小時有效 Token，登出不影響其他登入。
+
+## 本機埠號（ERP-S005／STD-S008）
+
+1. 複製 `backend/.env.example` 為 `backend/.env`，設定資料庫與 APP_KEY，修改 `APP_PORT`（預設 8120）。實際環境檔已由 Git 忽略。
+2. 在 `frontend/` 執行 `npm ci`、`npm run build`；在 `backend/` 執行 `go run . serve`，開啟 `http://127.0.0.1:<APP_PORT>/`。
+3. 開發 Vue 時，在 `frontend/` 執行 `npm run dev`，開啟 APP_PORT + 2 的本機網址；API 代理指向 APP_PORT。兩程序共讀 backend/.env，FlowERP 不使用 API_PORT。
+
+Infrastructure 傳入的程序環境變數優先於環境檔；沒有環境檔時仍使用預設埠號（資料庫／金鑰仍依原需求設定）。`go run . serve --host ... --port ...` 保留官方明確覆寫能力；一般啟動請使用 APP_PORT，避免與衍生網址不一致。SERVER_PORT 不再作為本專案埠號入口。非 production 的 APP_URL 由 APP_PORT 推算，既有 .env 的舊 APP_URL 不影響本機；production 保留正式 APP_URL。
+
+E2E 及 Playwright 同樣讀取 APP_PORT，會在該埠啟動驗收後端，執行前請關閉同埠服務，並使用獨立本機驗收資料庫。可由程序環境變數指定另一 APP_PORT。Vite 僅監聽 127.0.0.1，允許來源僅 localhost／127.0.0.1 與衍生開發埠。
+
+執行時預設值集中在 `backend/localport/default.txt`，Go 嵌入二進位檔、Node 直接讀取；`.env.example` 明列相同預設供複製。詳細驗證見 [ERP-S005](docs/ai/ERP-S005.md)。
