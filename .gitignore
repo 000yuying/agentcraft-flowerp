@@ -31,3 +31,6 @@ target/
 
 .cache/
 *.dump
+
+# 正式環境容器設定
+/deploy/.env
