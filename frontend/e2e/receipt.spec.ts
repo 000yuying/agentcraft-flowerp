@@ -14,6 +14,13 @@ async function startOrder(page:Page){
  await page.getByLabel('供應商＊').selectOption({label:'山嵐茶品供應'});
  const option=page.getByLabel('第 1 列商品').locator('option').filter({hasText:'DEMO-ERP-S003-A'});await page.getByLabel('第 1 列商品').selectOption((await option.getAttribute('value'))!);
  await page.getByLabel('第 1 列預計數量',{exact:true}).fill('5');
+ // 原生驗證失敗時，直接列出欄位原因，避免只等不到 POST。
+ const invalid=await page.locator('form.stack').evaluate(form=>Array.from((form as HTMLFormElement).elements)
+  .filter((element):element is HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement=>element instanceof HTMLInputElement||element instanceof HTMLSelectElement||element instanceof HTMLTextAreaElement)
+  .filter(element=>!element.validity.valid)
+  .map(element=>({label:element.labels?.[0]?.textContent,message:element.validationMessage})));
+ expect(invalid,'建立預計入庫單的原生表單驗證應通過').toEqual([]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'建立頁不應超出螢幕寬度').toBeTruthy();
 }
 async function createOrder(page:Page){const response=page.waitForResponse(r=>r.url().endsWith('/api/receipt-orders')&&r.request().method()==='POST');await page.getByRole('button',{name:'建立預計入庫單',exact:true}).click();const result=await response;expect(result.status()).toBe(200);const {data}=await result.json();await expect(page.getByRole('heading',{name:data.number,exact:true})).toBeVisible();return data as {id:number;number:string}}
 // 使用應用程式內的 hash 導覽。
