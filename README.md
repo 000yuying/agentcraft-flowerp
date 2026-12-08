@@ -37,8 +37,6 @@
 
 ## 畫面
 
-截圖待補
-
 ![營運儀表板](docs/images/dashboard.png)
 ![點收入庫](docs/images/receiving.png)
 
