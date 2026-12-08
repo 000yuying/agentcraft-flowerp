@@ -11,8 +11,8 @@ async function login(page:Page,role:'OPERATOR'|'VIEWER'):Promise<Session>{
 }
 async function startOrder(page:Page){
  await page.getByRole('link',{name:'＋ 新增入庫單',exact:true}).click();
- await page.getByLabel('供應商＊',{exact:true}).selectOption({label:'山嵐茶品供應'});
- const option=page.getByLabel('第 1 列商品',{exact:true}).locator('option').filter({hasText:'DEMO-ERP-S003-A'});await page.getByLabel('第 1 列商品',{exact:true}).selectOption((await option.getAttribute('value'))!);
+ await page.getByLabel('供應商＊').selectOption({label:'山嵐茶品供應'});
+ const option=page.getByLabel('第 1 列商品').locator('option').filter({hasText:'DEMO-ERP-S003-A'});await page.getByLabel('第 1 列商品').selectOption((await option.getAttribute('value'))!);
  await page.getByLabel('第 1 列預計數量',{exact:true}).fill('5');
 }
 async function createOrder(page:Page){const response=page.waitForResponse(r=>r.url().endsWith('/api/receipt-orders')&&r.request().method()==='POST');await page.getByRole('button',{name:'建立預計入庫單',exact:true}).click();const result=await response;expect(result.status()).toBe(200);const {data}=await result.json();await expect(page.getByRole('heading',{name:data.number,exact:true})).toBeVisible();return data as {id:number;number:string}}
