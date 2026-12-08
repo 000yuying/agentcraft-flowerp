@@ -73,3 +73,7 @@ feat/ERP-S004-ui-redesign 已新增供應商、儲位、預計單及逐項實收
 依已核准 STD-S008，feat/ERP-S005-local-port 從 c0ba7f1 修改後端 serve 預設、非 production APP_URL、Vite 開發入口／代理、E2E／Playwright，統一讀取 APP_PORT；預設集中管理，程序環境優先，FlowERP 不另設 API_PORT。前端 10 項測試、型別／建置、Go vet／build、新增埠號與離線契約／首頁／Swagger、14 項 E2E 載入及兩項規範檢查通過，舊埠號掃描無命中。完整 Go 測試 15 項資料庫案例因沙箱拒絕連線而失敗；預設／自訂埠實際啟動與瀏覽器驗收交沙箱外執行。未推送、合併或發布；Portal 全域索引在可寫範圍外，交派工者同步。完整指令及證據見 [ERP-S005](ai/ERP-S005.md)。
 
 ERP-S005 提交補充：git add 因 worktree index.lock 在沙箱外而遭拒，尚未提交；修改均保留，預定提交標題 `feat(ERP-S005): 本機埠號改由環境檔設定`。
+
+## ERP-S006 面試作品說明（2026-12-08）
+
+根目錄 README 改為繁體中文作品介紹，核對入庫功能、交易與冪等實作、權限、OpenAPI、啟動埠號及既有測試指令；原 README 逐位元組保留於 docs/development-log.md。預留截圖路徑，未新增圖片、修改程式或設定。兩項規範檢查與 git diff --check 通過；本輪未執行產品測試、建立 commit、合併或部署。任務及交接見 [ERP-S006](ai/ERP-S006.md)。Portal 全域索引位於可寫範圍外，未同步，交由派工者依任務紀錄更新。
