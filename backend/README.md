@@ -6,7 +6,7 @@
 
 Migration：`go run . migrate`。測試：`go test ./...`。
 
-啟動：`go run . serve --host 127.0.0.1 --port 8011`。/up 應回應 HTTP 200；/api/version 為官方骨架的版本端點，已知差異見 ADR。
+啟動：`go run . serve --host 127.0.0.1`。/up 應回應 HTTP 200；/api/version 為官方骨架的版本端點，已知差異見 ADR。
 
 官方 Agent Skills 位於 .agents/skills，修改前須讀取對應 SKILL.md 與套件附帶文件。以下保留官方骨架原文供追溯，中文操作及狀態以本段與 ADR 為準。
 
@@ -46,3 +46,5 @@ If you discover a security vulnerability within Laravel, please send an e-mail t
 ## License
 
 Laravel for Go is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+
+本機埠號依根目錄 README 的 ERP-S005 步驟設定：複製 .env.example → 修改 APP_PORT → `go run . serve`。程序環境變數優先。

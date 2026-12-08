@@ -4,13 +4,15 @@ import {tmpdir} from 'node:os';
 import {resolve,join} from 'node:path';
 import {randomBytes,randomUUID} from 'node:crypto';
 import process from 'node:process';
+import {localPort} from './local-port.mjs';
 const root=resolve('..'),backend=join(root,'backend');
 try{process.loadEnvFile(join(backend,'.env'))}catch(error){if(error.code!=='ENOENT')throw error}
+const {port, url:appURL}=localPort();
 const url=new URL(process.env.DATABASE_URL??'');
 if(!['127.0.0.1','localhost'].includes(url.hostname)||!/(?:_erp_s003|_e2e)$/.test(url.pathname))throw new Error('E2E 只允許明確命名的本機獨立驗收資料庫');
 const temporary=await mkdtemp(join(tmpdir(),'flowerp-e2e-'));
 const binary=join(temporary,'app');
-const env={...process.env,GOCACHE:join(backend,'.cache/go-build'),GOPROXY:'off',GOFLAGS:'-mod=mod',APP_ENV:'testing',APP_DEBUG:'false',APP_URL:'http://127.0.0.1:8016',CACHE_STORE:'memory',SESSION_DRIVER:'memory',OTEL_SDK_DISABLED:'true',APP_KEY:'base64:'+randomBytes(32).toString('base64')};
+const env={...process.env,GOCACHE:join(backend,'.cache/go-build'),GOPROXY:'off',GOFLAGS:'-mod=mod',APP_ENV:'testing',APP_DEBUG:'false',APP_PORT:String(port),APP_URL:appURL,CACHE_STORE:'memory',SESSION_DRIVER:'memory',OTEL_SDK_DISABLED:'true',APP_KEY:'base64:'+randomBytes(32).toString('base64')};
 function run(command,args,input){
  const result=spawnSync(command,args,{cwd:backend,env,encoding:'utf8',input,timeout:180000,maxBuffer:4*1024*1024});
  if(result.status!==0){
@@ -28,11 +30,11 @@ try{
   env[`ERP_E2E_${role.toUpperCase()}_EMAIL`]=email;env[`ERP_E2E_${role.toUpperCase()}_PASSWORD`]=password;
  }
  run(binary,['inventory:seed-demo','--yes']);
- server=spawn(binary,['serve','--host','127.0.0.1','--port','8016'],{cwd:backend,env,stdio:'ignore'});
+ server=spawn(binary,['serve','--host','127.0.0.1','--port',String(port)],{cwd:backend,env,stdio:'ignore'});
  let ready=false;
  for(let attempt=0;attempt<60;attempt++){
-  if(server.exitCode!==null)throw new Error('驗收服務未能啟動；請確認 8016 未被占用');
-  try{const response=await fetch('http://127.0.0.1:8016/up');if(response.ok){ready=true;break}}catch{}
+  if(server.exitCode!==null)throw new Error(`驗收服務未能啟動；請確認 ${port} 未被占用`);
+  try{const response=await fetch(`${appURL}/up`);if(response.ok){ready=true;break}}catch{}
   await new Promise(resolve=>setTimeout(resolve,250));
  }
  if(!ready)throw new Error('驗收服務啟動逾時');

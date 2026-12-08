@@ -2,3 +2,5 @@
 import './inventory.test.ts';
 import './api.test.ts';
 import './session.test.ts';
+
+import './local-port.test.mjs';
