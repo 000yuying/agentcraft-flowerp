@@ -6,6 +6,10 @@
 
 操作方式見 backend/README.md；開發前先閱讀 AGENTS.md，涉及官方框架 API 時主動讀取附帶的 Agent Skills 與版本文件。
 
+## 本機啟動
+
+在 `backend/` 執行 `go run . inventory:seed-accounts`；先於執行環境設定 `FLOWERP_DEMO_PASSWORD`（至少 12 個字元、最多 72 位元組，不提供範例值），建立 `operator@test.com`（入庫員）及 `viewer@test.com`（檢視者）。重跑會更新兩個帳號的名稱、角色及共用密碼，以恢復一致的示範狀態；密碼不接受指令參數。production 一律拒絕，其餘僅允許 localhost／loopback，或資料庫名稱以 `_`／`-` 分段含 `demo`、`test`、`testing`、`e2e` 的 PostgreSQL；連線 URL 僅允許 `sslmode` 查詢設定，檢查實際預設／寫入連線。
+
 ## ERP-S003 入庫操作
 
 已新增 Vue 入庫介面與帳號登入；使用真實 PostgreSQL，非 Mock。先在 backend 的本機 .env 設定專用資料庫，依 backend/README.md 啟動；從根目錄執行 `npm ci --prefix frontend`、`npm run build --prefix frontend`，再於 backend 執行 `go run . migrate` 與 `go run . serve --host 127.0.0.1 --port 8035`。啟動成功後開啟 http://127.0.0.1:8035/inventory。

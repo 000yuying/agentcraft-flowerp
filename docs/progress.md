@@ -67,3 +67,7 @@ feat/ERP-S004-ui-redesign 已新增供應商、儲位、預計單及逐項實收
 ## ERP-S004 第三輪（2026-12-07）
 
 同帳號改為多個獨立一小時 Token，資料庫僅存雜湊，登出只撤銷目前 Token；新增向前遷移並保留舊效期。前端 sessionStorage 恢復分頁登入、401 清除並提示登入過期，側欄改 100dvh sticky，登入及儀表板移除標語。7 項前端測試、型別／建置、14 操作雙向契約與登入契約、首頁／Swagger／production 404、Go vet 及規範檢查通過。完整 Go 測試的 15 項資料庫 feature 因沙箱拒絕 PostgreSQL 連線而失敗，並非自動略過；遷移、瀏覽器及人工驗收待沙箱外執行。未提交或發布；Portal 全域索引在可寫範圍外，請派工者依 docs/ai/ERP-S004.md 第三輪同步。
+
+## ERP-S009 示範帳號 seed（2026-12-09）
+
+新增 `inventory:seed-accounts`，由 FLOWERP_DEMO_PASSWORD 建立／更新入庫員與檢視者；單一交易恢復角色與密碼，production 拒絕並檢查實際寫入資料庫。防護單元測試、缺漏密碼與正式環境拒絕測試通過；真實 PostgreSQL 重跑測試因沙箱連線遭拒未通過，沙箱外核准請求亦遭工具拒絕。README 已補本機用法；未提交、發布或人工驗收。Portal 可寫範圍外的全域索引待派工者同步，詳見 [任務紀錄](ai/ERP-S009.md)。
