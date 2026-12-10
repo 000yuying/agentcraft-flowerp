@@ -42,6 +42,8 @@
 
 ## 本機啟動
 
+正式環境容器（Docker）的建置與驗證方式見 [docs/deployment/docker.md](docs/deployment/docker.md)。
+
 準備 Go 1.27.4、Node.js 22、npm 與可連線的 PostgreSQL，建立專用開發資料庫。以下指令從 Repo 根目錄開始執行。
 
 1. 複製環境檔，編輯 `backend/.env` 的 `DATABASE_URL`，指向自己的開發資料庫；`APP_PORT` 預設為 8120。

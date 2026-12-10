@@ -83,3 +83,8 @@ ERP-S005 提交補充：git add 因 worktree index.lock 在沙箱外而遭拒，
 新增 `inventory:seed-accounts`，由 FLOWERP_DEMO_PASSWORD 建立／更新入庫員與檢視者；單一交易恢復角色與密碼，production 拒絕並檢查實際寫入資料庫。防護單元測試、缺漏密碼與正式環境拒絕測試通過；真實 PostgreSQL 重跑測試因沙箱連線遭拒未通過，沙箱外核准請求亦遭工具拒絕。README 已補本機用法；未提交、發布或人工驗收。Portal 可寫範圍外的全域索引待派工者同步，詳見 [任務紀錄](ai/ERP-S009.md)。
 
 沙箱外補驗（2026-12-09）：`go test ./...` 通過；以本機 PostgreSQL 實跑，缺密碼拒絕、重跑冪等、production 拒絕、建立後登入回 200。已提交 80f88e4。
+
+
+## ERP-S008 手機建立預計入庫單（2026-12-09）
+
+`feat/ERP-S008-mobile-create` 修正手機建立預計入庫單無法送出：品項表格原強制 720px 寬，改為手機直向欄位並明示 submit 類型；E2E 新增原生驗證與頁寬檢查。2026-12-09 Claude 以乾淨資料庫實跑 E2E，桌面＋手機 14 項全過；前端單元測試 11 項、建置、go vet 通過。未合併。
