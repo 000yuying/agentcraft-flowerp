@@ -15,6 +15,7 @@ import (
 	"app/database/seeders"
 	"app/jobs"
 	"app/listeners"
+	"app/localport"
 	"app/models"
 	"app/resources"
 	"app/routes"
@@ -23,6 +24,7 @@ import (
 
 func Options() laravel.Options {
 	return laravel.Options{
+		Configure: localport.Configure,
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,

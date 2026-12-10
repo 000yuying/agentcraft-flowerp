@@ -68,6 +68,18 @@ feat/ERP-S004-ui-redesign 已新增供應商、儲位、預計單及逐項實收
 
 同帳號改為多個獨立一小時 Token，資料庫僅存雜湊，登出只撤銷目前 Token；新增向前遷移並保留舊效期。前端 sessionStorage 恢復分頁登入、401 清除並提示登入過期，側欄改 100dvh sticky，登入及儀表板移除標語。7 項前端測試、型別／建置、14 操作雙向契約與登入契約、首頁／Swagger／production 404、Go vet 及規範檢查通過。完整 Go 測試的 15 項資料庫 feature 因沙箱拒絕 PostgreSQL 連線而失敗，並非自動略過；遷移、瀏覽器及人工驗收待沙箱外執行。未提交或發布；Portal 全域索引在可寫範圍外，請派工者依 docs/ai/ERP-S004.md 第三輪同步。
 
+## ERP-S005 本機埠號設定（2026-12-08）
+
+依已核准 STD-S008，feat/ERP-S005-local-port 從 c0ba7f1 修改後端 serve 預設、非 production APP_URL、Vite 開發入口／代理、E2E／Playwright，統一讀取 APP_PORT；預設集中管理，程序環境優先，FlowERP 不另設 API_PORT。前端 10 項測試、型別／建置、Go vet／build、新增埠號與離線契約／首頁／Swagger、14 項 E2E 載入及兩項規範檢查通過，舊埠號掃描無命中。完整 Go 測試 15 項資料庫案例因沙箱拒絕連線而失敗；預設／自訂埠實際啟動與瀏覽器驗收交沙箱外執行。未推送、合併或發布；Portal 全域索引在可寫範圍外，交派工者同步。完整指令及證據見 [ERP-S005](ai/ERP-S005.md)。
+
+ERP-S005 提交補充：git add 因 worktree index.lock 在沙箱外而遭拒，尚未提交；修改均保留，預定提交標題 `feat(ERP-S005): 本機埠號改由環境檔設定`。
+
+## ERP-S006 面試作品說明（2026-12-08）
+
+根目錄 README 改為繁體中文作品介紹，核對入庫功能、交易與冪等實作、權限、OpenAPI、啟動埠號及既有測試指令；原 README 逐位元組保留於 docs/development-log.md。預留截圖路徑，未新增圖片、修改程式或設定。兩項規範檢查與 git diff --check 通過；本輪未執行產品測試、建立 commit、合併或部署。任務及交接見 [ERP-S006](ai/ERP-S006.md)。Portal 全域索引位於可寫範圍外，未同步，交由派工者依任務紀錄更新。
+
 ## ERP-S009 示範帳號 seed（2026-12-09）
 
 新增 `inventory:seed-accounts`，由 FLOWERP_DEMO_PASSWORD 建立／更新入庫員與檢視者；單一交易恢復角色與密碼，production 拒絕並檢查實際寫入資料庫。防護單元測試、缺漏密碼與正式環境拒絕測試通過；真實 PostgreSQL 重跑測試因沙箱連線遭拒未通過，沙箱外核准請求亦遭工具拒絕。README 已補本機用法；未提交、發布或人工驗收。Portal 可寫範圍外的全域索引待派工者同步，詳見 [任務紀錄](ai/ERP-S009.md)。
+
+沙箱外補驗（2026-12-09）：`go test ./...` 通過；以本機 PostgreSQL 實跑，缺密碼拒絕、重跑冪等、production 拒絕、建立後登入回 200。已提交 80f88e4。
