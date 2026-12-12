@@ -5,3 +5,5 @@ import './session.test.ts';
 import './demo.test.ts';
 
 import './local-port.test.mjs';
+
+import './login.test.ts';

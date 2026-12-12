@@ -561,6 +561,97 @@ input[type=checkbox] {
 .demo-accounts code {
   overflow-wrap:anywhere;
 }
+/* 示範模式：桌機左右兩欄（左：介紹與角色，右：登入表單），窄螢幕上下排列 */
+.login-card.login-wide {
+  max-width:960px;
+}
+.login-layout {
+  display:grid;
+  gap:var(--ac-space-6);
+}
+.login-wide .login-layout {
+  grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);
+  align-items:start;
+}
+.demo-roles {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:var(--ac-space-3);
+}
+/* 角色卡預設中性色，選取時才用品牌色，讓「登入」按鈕維持最主要的焦點 */
+.demo-role {
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:var(--ac-space-2);
+  text-align:left;
+  padding:var(--ac-space-4);
+  min-height:var(--ac-touch);
+  color:var(--ac-text);
+  background:var(--ac-surface);
+  border:var(--ac-border-width) solid var(--ac-border);
+  border-radius:var(--ac-radius-md);
+  font-weight:normal;
+  cursor:pointer;
+}
+.demo-role:hover:not(:disabled) {
+  border-color:var(--ac-brand);
+}
+.demo-role.is-selected {
+  border-color:var(--ac-brand);
+  background:var(--ac-brand-soft);
+  box-shadow:inset 0 0 0 var(--ac-border-width) var(--ac-brand);
+}
+.demo-role-head {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:var(--ac-space-2);
+}
+.demo-role-head strong {
+  font-size:var(--ac-fs-lg);
+}
+.demo-role-check {
+  font-size:var(--ac-fs-xs);
+  color:var(--ac-brand);
+  font-weight:bold;
+}
+.demo-role-desc {
+  color:var(--ac-muted);
+  font-size:var(--ac-fs-xs);
+  line-height:1.6;
+}
+.demo-role-current {
+  display:none;
+  margin:0;
+  color:var(--ac-muted);
+}
+.demo-manual p {
+  margin:var(--ac-space-2) 0;
+}
+.demo-manual summary {
+  cursor:pointer;
+}
+.demo-hint {
+  margin:0;
+  padding:var(--ac-space-2) var(--ac-space-3);
+  font-size:var(--ac-fs-xs);
+  color:var(--ac-muted);
+  border-left:3px solid var(--ac-warning, currentColor);
+  background:var(--ac-surface);
+  border-radius:var(--ac-radius-sm);
+}
+@media (max-width:860px) {
+  .login-wide .login-layout { grid-template-columns:1fr; }
+}
+@media (max-width:480px) {
+  .login-page { padding:var(--ac-space-3); }
+  .login-card { padding:var(--ac-space-4); }
+  .login-layout { gap:var(--ac-space-4); }
+  .demo-role { padding:var(--ac-space-3); }
+  .demo-role-desc { display:none; }
+  .demo-role-current { display:block; }
+}
 .login-page {
   min-height:100vh;
   display:grid;
@@ -779,4 +870,18 @@ input[type=checkbox] {
 .low-stock table {
   min-width:0;
   white-space:normal;
+}
+
+/* ERP-S014：沿用既有元件，長帳號及篩選欄位可在手機換行。 */
+.demo-accounts code { overflow-wrap: anywhere; }
+.login-card .row input { min-width: 0; }
+[aria-invalid="true"] { outline: 2px solid var(--ac-danger); }
+
+@media (max-width: 767px) {
+ .order-results table { min-width: 0; white-space: normal; }
+ .order-results thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ .order-results tbody, .order-results tr, .order-results td { display: block; }
+ .order-results tr { border-bottom: var(--ac-border-width) solid var(--ac-border); padding-block: var(--ac-space-3); }
+ .order-results td { display: grid; grid-template-columns: 6em minmax(0,1fr); gap: var(--ac-space-2); padding: var(--ac-space-2); border: 0; overflow-wrap: anywhere; text-align: left; }
+ .order-results td::before { content: attr(data-label); color: var(--ac-muted); }
 }

@@ -249,3 +249,57 @@ func TestOrderHTTPCreateReceiveLookupAndErrors(t *testing.T) {
 	browser.GetJSON("/api/storage-locations").AssertOK()
 	browser.GetJSON("/api/receipt-orders?status=received&limit=1").AssertOK().AssertJSONPath("counts.received", 1)
 }
+
+func TestOrderListFiltersPaginationAndValidation(t *testing.T) {
+	client := tests.New(t)
+	user := client.Create(factories.User)
+	if err := commands.SeedDemo(client.Context()); err != nil {
+		t.Fatal(err)
+	}
+	browser := client.ActingAs(&user)
+	for _, query := range []string{"page=0", "page=1000001", "limit=101", "limit=-1", "supplier_id=0", "supplier_id=1%20or%201=1", "sort=created_at%3Bdrop", "sort=random", "date_from=2026-02-30", "date_from=0000-01-01", "date_from=2026-12-12&date_to=2026-01-01", "status=unknown"} {
+		browser.GetJSON("/api/receipt-orders?" + query).AssertStatus(422)
+	}
+	type List struct {
+		Data       []actions.Order `json:"data"`
+		Pagination struct {
+			Total int64 `json:"total"`
+		} `json:"pagination"`
+	}
+	first := browser.GetJSON("/api/receipt-orders?limit=20&sort=oldest").AssertOK().AssertJSONPath("pagination.total", 120).JSON[List]()
+	second := browser.GetJSON("/api/receipt-orders?limit=20&page=2&sort=oldest").AssertOK().JSON[List]()
+	if len(first.Data) != 20 || len(second.Data) != 20 || first.Data[19].ID == second.Data[0].ID || first.Data[19].CreatedAt.After(second.Data[0].CreatedAt) {
+		t.Fatal("分頁或排序不正確")
+	}
+	supplier := first.Data[0].SupplierID
+	filtered := browser.GetJSON(fmt.Sprintf("/api/receipt-orders?limit=100&status=pending&supplier_id=%d", supplier)).AssertOK().JSON[List]()
+	if len(filtered.Data) == 0 {
+		t.Fatal("應有待確認資料")
+	}
+	for _, o := range filtered.Data {
+		if o.Status != "pending" || o.SupplierID != supplier {
+			t.Fatal("篩選不正確")
+		}
+	}
+	browser.GetJSON("/api/receipt-orders?date_from=1900-01-01&date_to=1900-01-01").AssertOK().AssertJSONPath("pagination.total", 0)
+	browser.GetJSON("/api/receipt-orders?page=999").AssertOK().AssertJSONCount("data", 0)
+	browser.GetJSON("/api/receipt-orders?limit=20&page=6").AssertOK().AssertJSONCount("data", 20)
+	browser.GetJSON("/api/receipt-orders?supplier_id=9223372036854775807").AssertOK().AssertJSONPath("pagination.total", 0)
+	newest := browser.GetJSON("/api/receipt-orders?limit=1&sort=newest").AssertOK().JSON[List]()
+	if !newest.Data[0].CreatedAt.After(first.Data[0].CreatedAt) {
+		t.Fatal("新舊排序未生效")
+	}
+	day, err := db.SelectOne[struct{ Day string }](client.Context(), "select to_char(created_at,'YYYY-MM-DD') as day from receipt_orders where id=?", first.Data[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sameDay := browser.GetJSON("/api/receipt-orders?limit=100&date_from=" + day.Day + "&date_to=" + day.Day).AssertOK().JSON[List]()
+	if len(sameDay.Data) == 0 {
+		t.Fatal("起迄日應包含指定日期")
+	}
+	for _, o := range sameDay.Data {
+		if o.CreatedAt.Format("2006-01-02") != day.Day {
+			t.Fatal("日期區間篩選不正確")
+		}
+	}
+}
