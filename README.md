@@ -281,16 +281,16 @@ Docker 是把程式連同執行環境打包成「容器」的工具，方便搬�
 
 | 要解決的問題 | 做法 | 相關檔案 |
 | --- | --- | --- |
-| 網路不穩時重複送出，庫存被算兩次 | 建單與點收都帶 Idempotency-Key（冪等鍵，同一筆操作的識別碼）；同一人用同鍵送相同內容就回傳原結果，內容不同就拒絕 | `backend/actions/receipts.go`、`backend/actions/receipt_orders.go` |
-| 兩個人同時點收，互相覆蓋 | 庫存更新與入庫紀錄放在同一個交易（全部成功或全部取消）；用 `FOR UPDATE` 鎖住商品與單據 | `backend/actions/receipts.go`、`backend/actions/receipt_orders.go` |
-| 照單入帳會讓帳面和現場不同 | 分開記錄預計量、實收量、儲位與品況；品項損壞不增加庫存 | `backend/actions/receipt_orders.go` |
-| 送出後結果不明，使用者不知道能不能重送 | 送出前把內容依操作者存在 sessionStorage（分頁暫存空間），結果不明時保留原內容供重試 | `frontend/src/workspace.ts`、`frontend/src/views/CreateOrderView.vue`、`frontend/src/views/ReceivingView.vue` |
-| 只靠隱藏按鈕擋不住沒有權限的人 | 建單與點收在後端檢查是否為 operator | `backend/actions/receipts.go`、`backend/actions/receipt_orders.go` |
-| API 文件和實際程式不一致 | 測試雙向比對 OpenAPI 規格與正式路由的路徑與方法 | `docs/api/openapi.json`、`backend/tests/feature/openapi_contract_test.go` |
-| 示範帳號被誤建到正式資料庫 | 密碼只從環境變數讀取；正式環境（未開示範模式）、非本機且名稱不像示範／測試的資料庫一律拒絕 | `backend/commands/inventory_accounts.go` |
-| 放在 Tunnel 後面時所有訪客看起來是同一個 IP，一人連錯就讓大家都不能登入 | `TRUSTED_PROXIES` 只信任指定代理送來的 X-Forwarded-For；登入後寫入另依真實 IP 限流 | `backend/bootstrap/app.go`、`backend/routes/api.go` |
-| 公開示範站被改壞或塞滿資料 | `inventory:demo-reset` 三道閘門通過才執行，單一交易清空並重建 | `backend/commands/inventory_demo_reset.go` |
-| 手機上建單按了沒反應 | 小螢幕把品項表格改成上下排列，不再需要橫向捲動 | `frontend/src/views/CreateOrderView.vue` |
+| 網路不穩時重複送出，庫存被算兩次 | 建單與點收都帶 Idempotency-Key（冪等鍵，同一筆操作的識別碼）；同一人用同鍵送相同內容就回傳原結果，內容不同就拒絕 | [`receipts.go`](backend/actions/receipts.go)、[`receipt_orders.go`](backend/actions/receipt_orders.go) |
+| 兩個人同時點收，互相覆蓋 | 庫存更新與入庫紀錄放在同一個交易（全部成功或全部取消）；用 `FOR UPDATE` 鎖住商品與單據 | [`receipts.go`](backend/actions/receipts.go)、[`receipt_orders.go`](backend/actions/receipt_orders.go) |
+| 照單入帳會讓帳面和現場不同 | 分開記錄預計量、實收量、儲位與品況；品項損壞不增加庫存 | [`receipt_orders.go`](backend/actions/receipt_orders.go) |
+| 送出後結果不明，使用者不知道能不能重送 | 送出前把內容依操作者存在 sessionStorage（分頁暫存空間），結果不明時保留原內容供重試 | [`workspace.ts`](frontend/src/workspace.ts)、[`CreateOrderView.vue`](frontend/src/views/CreateOrderView.vue)、[`ReceivingView.vue`](frontend/src/views/ReceivingView.vue) |
+| 只靠隱藏按鈕擋不住沒有權限的人 | 建單與點收在後端檢查是否為 operator | [`receipts.go`](backend/actions/receipts.go)、[`receipt_orders.go`](backend/actions/receipt_orders.go) |
+| API 文件和實際程式不一致 | 測試雙向比對 OpenAPI 規格與正式路由的路徑與方法 | [`openapi.json`](docs/api/openapi.json)、[`openapi_contract_test.go`](backend/tests/feature/openapi_contract_test.go) |
+| 示範帳號被誤建到正式資料庫 | 密碼只從環境變數讀取；正式環境（未開示範模式）、非本機且名稱不像示範／測試的資料庫一律拒絕 | [`inventory_accounts.go`](backend/commands/inventory_accounts.go) |
+| 放在 Tunnel 後面時所有訪客看起來是同一個 IP，一人連錯就讓大家都不能登入 | `TRUSTED_PROXIES` 只信任指定代理送來的 X-Forwarded-For；登入後寫入另依真實 IP 限流 | [`app.go`](backend/bootstrap/app.go)、[`api.go`](backend/routes/api.go) |
+| 公開示範站被改壞或塞滿資料 | `inventory:demo-reset` 三道閘門通過才執行，單一交易清空並重建 | [`inventory_demo_reset.go`](backend/commands/inventory_demo_reset.go) |
+| 手機上建單按了沒反應 | 小螢幕把品項表格改成上下排列，不再需要橫向捲動 | [`CreateOrderView.vue`](frontend/src/views/CreateOrderView.vue) |
 
 ---
 
