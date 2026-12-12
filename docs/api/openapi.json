@@ -730,7 +730,7 @@
     "/api/receipt-orders": {
       "get": {
         "summary": "取得入庫單列表",
-        "description": "按建立時間及識別碼遞減排序。counts 為全部單據狀態筆數，不受篩選與 limit 影響。",
+        "description": "依建立日期（資料庫時區，起迄日皆包含）、供應商與狀態篩選。日期與 id 同向排序，預設由新到舊。counts 為全部狀態筆數；pagination.total 為篩選後筆數。",
         "security": [
           {
             "bearerAuth": []
@@ -752,11 +752,34 @@
                     },
                     "counts": {
                       "$ref": "#/components/schemas/Counts"
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ],
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "per_page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
                     }
                   },
                   "required": [
                     "data",
-                    "counts"
+                    "counts",
+                    "pagination"
                   ]
                 }
               }
@@ -813,6 +836,52 @@
               "minimum": 1,
               "maximum": 100,
               "default": 50
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
+            }
+          },
+          {
+            "name": "supplier_id",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest"
+              ],
+              "default": "newest"
             }
           }
         ]

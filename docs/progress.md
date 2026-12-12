@@ -102,3 +102,7 @@ README 改為「使用說明（新手友善版）」，涵蓋尚未進 develop �
 ## ERP-S013 自動建置映像與手動部署（2026-12-12）
 
 新增 `.github/workflows/release.yml`：PR 只建置、不推送；合併到 develop／main 後建置 linux/amd64 映像推到 GHCR（標籤為短 SHA 與分支名稱），並確認以非 root 執行。部署只能由本人在 Actions 手動觸發並選擇 dev（限 develop）或 prod（限 main，正式站尚未建立），經 Cloudflare Access Service Token 以 SSH 呼叫主機的固定部署腳本，失敗自動回復。主機與 Cloudflare 的設定見 Infrastructure 部署手冊步驟 15；尚未實際執行。
+
+## ERP-S014 介面改善第一批（2026-12-12）
+
+`feat/ERP-S014-ux-batch1` 已實作示範登入角色卡、一鍵帶入、表單旁重置提醒、密碼顯示切換與登入錯誤分類；點收必填欄位及逐項錯誤聚焦；入庫單日期／供應商／狀態篩選、日期排序、待確認快速篩選與每頁 20 筆分頁，Go API 驗證查詢參數並同步 OpenAPI。前端 14 項測試、含 vue-tsc 的建置、Go vet、15 個 API 操作契約與兩項規範檢查通過。Go 全測及 E2E 的 PostgreSQL 連線被沙箱拒絕，沙箱外申請亦遭工具拒絕；尚無六張截圖，不能視為瀏覽器／整合驗收通過。Portal 全域進度寫入亦遭拒，待派工者同步。未 commit、push 或部署，待 Claude 審查；完整指令、檔案與建議提交訊息見 [ERP-S014](ai/ERP-S014.md)。

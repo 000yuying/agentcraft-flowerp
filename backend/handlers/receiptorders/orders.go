@@ -8,6 +8,7 @@ import (
 	"go.laravel.com/db"
 	"go.laravel.com/web"
 	"strconv"
+	"time"
 )
 
 type Counts struct {
@@ -18,8 +19,13 @@ type Counts struct {
 
 func Index(r *web.Request) *web.Response {
 	q, err := r.Query[struct {
-		Status string `json:"status"`
-		Limit  string `json:"limit"`
+		Status   string `json:"status"`
+		Limit    string `json:"limit"`
+		Page     string `json:"page"`
+		Supplier string `json:"supplier_id"`
+		From     string `json:"date_from"`
+		To       string `json:"date_to"`
+		Sort     string `json:"sort"`
 	}]()
 	if err != nil {
 		return web.Fail(err)
@@ -34,16 +40,56 @@ func Index(r *web.Request) *web.Response {
 	if q.Status != "" && q.Status != "pending" && q.Status != "received" {
 		return web.Abort(422)
 	}
+	page := 1
+	if q.Page != "" {
+		page, err = strconv.Atoi(q.Page)
+		if err != nil || page < 1 || page > 1000000 {
+			return web.Abort(422)
+		}
+	}
+	supplier := int64(0)
+	if q.Supplier != "" {
+		supplier, err = strconv.ParseInt(q.Supplier, 10, 64)
+		if err != nil || supplier < 1 {
+			return web.Abort(422)
+		}
+	}
+	for _, value := range []string{q.From, q.To} {
+		if value != "" {
+			parsed, parseErr := time.Parse("2006-01-02", value)
+			if parseErr != nil || parsed.Year() < 1 {
+				return web.Abort(422)
+			}
+		}
+	}
+	if q.From != "" && q.To != "" && q.From > q.To {
+		return web.Abort(422)
+	}
+	direction := "desc"
+	if q.Sort == "oldest" {
+		direction = "asc"
+	} else if q.Sort != "" && q.Sort != "newest" {
+		return web.Abort(422)
+	}
 	counts, err := db.SelectOne[Counts](r, "select count(*) as all,count(*) filter(where status='pending') as pending,count(*) filter(where status='received') as received from receipt_orders")
 	if err != nil {
 		return web.Fail(err)
 	}
-	rows, err := db.Select[actions.Order](r, actions.OrderSelect+" where (?='' or o.status=?) order by o.created_at desc,o.id desc limit ?", q.Status, q.Status, limit)
+	where := " where (?='' or o.status=?) and (?::bigint=0 or o.supplier_id=?) and (nullif(?,'')::date is null or o.created_at >= nullif(?,'')::date) and (nullif(?,'')::date is null or o.created_at < nullif(?,'')::date + interval '1 day')"
+	args := []any{q.Status, q.Status, supplier, supplier, q.From, q.From, q.To, q.To}
+	total, err := db.SelectOne[struct {
+		Total int64 `json:"total"`
+	}](r, "select count(*) as total from receipt_orders o"+where, args...)
 	if err != nil {
 		return web.Fail(err)
 	}
-	return web.JSON(map[string]any{"data": rows, "counts": counts})
+	rows, err := db.Select[actions.Order](r, actions.OrderSelect+where+" order by o.created_at "+direction+",o.id "+direction+" limit ? offset ?", append(args, limit, (page-1)*limit)...)
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.JSON(map[string]any{"data": rows, "counts": counts, "pagination": map[string]any{"page": page, "per_page": limit, "total": total.Total}})
 }
+
 func Show(r *web.Request) *web.Response {
 	id, err := r.PathInt("id")
 	if err != nil {
