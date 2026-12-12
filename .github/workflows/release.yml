@@ -50,7 +50,7 @@ jobs:
           provenance: false
           tags: |
             ${{ env.IMAGE }}:${{ steps.meta.outputs.tag }}
-            ${{ env.IMAGE }}:${{ github.ref_name }}
+            ${{ env.IMAGE }}:${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || github.ref_name }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
       # 映像必須以非 root 帳號執行
