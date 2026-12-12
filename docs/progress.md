@@ -98,3 +98,7 @@ README 改為「使用說明（新手友善版）」，涵蓋尚未進 develop �
 ## ERP-S012 示範站文案與部署狀態同步（2026-12-12）
 
 公開示範站已上線（測試主機，經 Cloudflare Tunnel；`TRUSTED_PROXIES` 只信任 cloudflared；每小時整點由主機排程執行 `inventory:demo-reset`）。示範模式下登入頁副標改為引導使用示範帳號、「關於此示範」移除過時的「尚未部署」、兩項零庫存示範商品改為擬真名稱（DEMO-ERP-041／042）；README 的目前狀態改為已有示範站、CI/CD 尚未完成。前端 13 項、typecheck、build、go vet、go test 通過；E2E 因本機缺 Chromium 未執行。
+
+## ERP-S013 自動建置映像與手動部署（2026-12-12）
+
+新增 `.github/workflows/release.yml`：PR 只建置、不推送；合併到 develop／main 後建置 linux/amd64 映像推到 GHCR（標籤為短 SHA 與分支名稱），並確認以非 root 執行。部署只能由本人在 Actions 手動觸發並選擇 dev（限 develop）或 prod（限 main，正式站尚未建立），經 Cloudflare Access Service Token 以 SSH 呼叫主機的固定部署腳本，失敗自動回復。主機與 Cloudflare 的設定見 Infrastructure 部署手冊步驟 15；尚未實際執行。
