@@ -101,4 +101,4 @@ README 改為「使用說明（新手友善版）」，涵蓋尚未進 develop �
 
 ## ERP-S013 自動建置映像與手動部署（2026-12-12）
 
-新增 `.github/workflows/release.yml`：PR 只建置、不推送；合併到 develop／main 後建置 linux/amd64 映像推到 GHCR（標籤為短 SHA 與分支名稱），並確認以非 root 執行。部署到示範站只能由本人在 Actions 手動觸發（限 develop），經 Cloudflare Access Service Token 以 SSH 呼叫主機的固定部署腳本，失敗自動回復。主機與 Cloudflare 的設定見 Infrastructure 部署手冊步驟 15；尚未實際執行。
+新增 `.github/workflows/release.yml`：PR 只建置、不推送；合併到 develop／main 後建置 linux/amd64 映像推到 GHCR（標籤為短 SHA 與分支名稱），並確認以非 root 執行。部署只能由本人在 Actions 手動觸發並選擇 dev（限 develop）或 prod（限 main，正式站尚未建立），經 Cloudflare Access Service Token 以 SSH 呼叫主機的固定部署腳本，失敗自動回復。主機與 Cloudflare 的設定見 Infrastructure 部署手冊步驟 15；尚未實際執行。
