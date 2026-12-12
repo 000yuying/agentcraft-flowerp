@@ -170,7 +170,7 @@ func TestNewOrderAPIAuthorizationAndDashboard(t *testing.T) {
 func TestSeedDemoIsRepeatableWithoutResettingExistingData(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
-	if _, err := db.Exec(ctx, "insert into products(sku,name,stock) values ('DEMO-ERP-S003-A','保留既有商品',77)"); err != nil {
+	if _, err := db.Exec(ctx, "insert into products(sku,name,stock) values ('DEMO-ERP-041','保留既有商品',77)"); err != nil {
 		t.Fatal(err)
 	}
 	if err := commands.SeedDemo(ctx); err != nil {
@@ -194,7 +194,7 @@ func TestSeedDemoIsRepeatableWithoutResettingExistingData(t *testing.T) {
 	if err := commands.SeedDemo(ctx); err != nil {
 		t.Fatal(err)
 	}
-	client.AssertDatabaseHas("products", db.Values{"sku": "DEMO-ERP-S003-A", "name": "保留既有商品", "stock": 77})
+	client.AssertDatabaseHas("products", db.Values{"sku": "DEMO-ERP-041", "name": "保留既有商品", "stock": 77})
 	second, err := db.SelectOne[State](ctx, query)
 	if err != nil || first != second || first.Products != 42 || first.Orders != 120 || first.Locations != 24 || first.Suppliers != 5 {
 		t.Fatalf("重跑改變結果：%+v %+v %v", first, second, err)

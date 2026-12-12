@@ -12,7 +12,7 @@ async function login(page:Page,role:'OPERATOR'|'VIEWER'):Promise<Session>{
 async function startOrder(page:Page){
  await page.getByRole('link',{name:'＋ 新增入庫單',exact:true}).click();
  await page.getByLabel('供應商＊').selectOption({label:'山嵐茶品供應'});
- const option=page.getByLabel('第 1 列商品').locator('option').filter({hasText:'DEMO-ERP-S003-A'});await page.getByLabel('第 1 列商品').selectOption((await option.getAttribute('value'))!);
+ const option=page.getByLabel('第 1 列商品').locator('option').filter({hasText:'DEMO-ERP-041'});await page.getByLabel('第 1 列商品').selectOption((await option.getAttribute('value'))!);
  await page.getByLabel('第 1 列預計數量',{exact:true}).fill('5');
  // 原生驗證失敗時，直接列出欄位原因，避免只等不到 POST。
  const invalid=await page.locator('form.stack').evaluate(form=>Array.from((form as HTMLFormElement).elements)
@@ -27,9 +27,9 @@ async function createOrder(page:Page){const response=page.waitForResponse(r=>r.u
 async function navigate(page:Page,path:string){await page.evaluate(path=>{location.hash=path},path)}
 async function receiveWithSession(page:Page,number:string){
  await navigate(page,'/receiving');const input=page.getByLabel('輸入或掃描入庫單號／供應商單號',{exact:true});await input.fill(number);await input.press('Enter');
- await page.getByLabel('合成示範商品 A實收數量',{exact:true}).fill('5');await page.getByLabel('合成示範商品 A儲位',{exact:true}).selectOption({label:'A-01 · A 區'});await page.getByLabel('合成示範商品 A品況',{exact:true}).selectOption('good');await page.getByRole('button',{name:'檢查入庫摘要',exact:true}).click();await page.getByRole('button',{name:'確認入庫',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'入庫完成'})).toBeVisible();
+ await page.getByLabel('手沖濾紙 100 入實收數量',{exact:true}).fill('5');await page.getByLabel('手沖濾紙 100 入儲位',{exact:true}).selectOption({label:'A-01 · A 區'});await page.getByLabel('手沖濾紙 100 入品況',{exact:true}).selectOption('good');await page.getByRole('button',{name:'檢查入庫摘要',exact:true}).click();await page.getByRole('button',{name:'確認入庫',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'入庫完成'})).toBeVisible();
 }
-async function stock(page:Page,token:string){const response=await page.request.get('/api/products',{headers:{Authorization:'Bearer '+token}});expect(response.status()).toBe(200);const {data}=await response.json();return BigInt(data.find((p:{sku:string})=>p.sku==='DEMO-ERP-S003-A').stock)}
+async function stock(page:Page,token:string){const response=await page.request.get('/api/products',{headers:{Authorization:'Bearer '+token}});expect(response.status()).toBe(200);const {data}=await response.json();return BigInt(data.find((p:{sku:string})=>p.sku==='DEMO-ERP-041').stock)}
 
 test('登入、儀表板、預計單、掃描點收與庫存增加',async({page},info)=>{
  await page.goto('/inventory');await page.keyboard.press('Tab');await expect(page.getByRole('link',{name:'跳至主要內容'})).toBeFocused();await page.keyboard.press('Enter');await expect(page.locator('#main')).toBeFocused();
@@ -49,7 +49,7 @@ test('建立回應遺失後同操作者原鍵重試不重複建立',async({page}
 });
 test('點收回應遺失後原內容重試不重複加庫存',async({page})=>{
  await page.goto('/inventory');const session=await login(page,'OPERATOR');const before=await stock(page,session.token);await startOrder(page);const order=await createOrder(page);await navigate(page,'/receiving/'+order.number);
- await page.getByLabel('合成示範商品 A儲位',{exact:true}).selectOption({label:'A-01 · A 區'});await page.getByRole('button',{name:'檢查入庫摘要',exact:true}).click();
+ await page.getByLabel('手沖濾紙 100 入儲位',{exact:true}).selectOption({label:'A-01 · A 區'});await page.getByRole('button',{name:'檢查入庫摘要',exact:true}).click();
  await page.route(`**/api/receipt-orders/${order.id}/receive`,async route=>{const response=await route.fetch();expect(response.status()).toBe(200);await route.abort('failed');await page.unroute(`**/api/receipt-orders/${order.id}/receive`)});
  await page.getByRole('button',{name:'確認入庫',exact:true}).click();await expect(page.getByRole('button',{name:'以原內容重試點收',exact:true})).toBeEnabled();
  await page.getByRole('button',{name:'以原內容重試點收',exact:true}).click();await expect(page.getByRole('status').filter({hasText:'入庫完成'})).toBeVisible();expect(await stock(page,session.token)).toBe(before+5n);
