@@ -96,3 +96,7 @@ README 改為「使用說明（新手友善版）」，涵蓋尚未進 develop �
 ## ERP-S011 公開示範站與真實訪客 IP（2026-12-12）
 
 新增 `TRUSTED_PROXIES`（框架 Middleware.Proxies）讓 Tunnel 後的登入限流依訪客 IP；`FLOWERP_DEMO_MODE` 開啟時提供 `/api/demo`、登入頁示範帳密與全頁重置提示，`inventory:demo-reset` 經三道閘門後於單一交易清空重建；登入後 POST 依真實 IP 每分鐘 60 次。go vet、以本機驗收庫執行的 go test ./...、前端 13 項測試與建置、實機重置（約 1.2 秒）與服務冒煙測試通過；E2E、映像建置與實際 Tunnel 流量未驗證。未 commit 或部署。詳見 [ERP-S011](ai/ERP-S011.md)。
+
+## ERP-S012 示範站文案與部署狀態同步（2026-12-12）
+
+公開示範站已上線（測試主機，經 Cloudflare Tunnel；`TRUSTED_PROXIES` 只信任 cloudflared；每小時整點由主機排程執行 `inventory:demo-reset`）。示範模式下登入頁副標改為引導使用示範帳號、「關於此示範」移除過時的「尚未部署」、兩項零庫存示範商品改為擬真名稱（DEMO-ERP-041／042）；README 的目前狀態改為已有示範站、CI/CD 尚未完成。前端 13 項、typecheck、build、go vet、go test 通過；E2E 因本機缺 Chromium 未執行。
