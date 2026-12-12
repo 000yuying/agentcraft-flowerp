@@ -69,7 +69,7 @@
    go run . inventory:create-user
    ```
 
-4. 可選擇在專用示範資料庫執行 `go run . inventory:seed-demo`，確認後加入合成商品與單據。接著啟動：
+4. 可選擇在專用示範資料庫執行 `go run . inventory:seed-demo`，確認後加入合成商品與單據。若要建立固定的示範帳號，先在執行環境設定 `FLOWERP_DEMO_PASSWORD`（至少 12 個字元，不接受指令參數），再執行 `go run . inventory:seed-accounts`，會建立或更新 `operator@test.com`（入庫員）與 `viewer@test.com`（檢視者）；production 與非本機、非 demo／test 資料庫一律拒絕。接著啟動：
 
    ```sh
    go run . serve --host 127.0.0.1
