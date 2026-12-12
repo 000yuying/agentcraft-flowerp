@@ -7,4 +7,5 @@ var All = []laravel.Command{
 	&CreateInventoryUser{},
 	&SeedInventoryAccounts{},
 	&SeedInventoryDemo{},
+	&ResetInventoryDemo{},
 }
