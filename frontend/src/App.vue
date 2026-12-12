@@ -41,11 +41,11 @@ onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeE
  <main v-if="!knownPage" class="card empty"><h1>404 找不到頁面</h1><p>此網址不存在。</p><a href="#/">回首頁</a></main>
  <div v-else-if="!w.session" class="login-page"><main id="main" tabindex="-1" class="card login-card stack">
   <div class="row between"><div class="brand"><span class="brand-symbol">F</span><span>FlowERP</span></div><button class="icon-button" aria-label="切換深淺色模式" @click="toggleTheme">{{theme==='light'?'☾':'☀'}}</button></div>
-  <div><h1>FlowERP 進貨入庫系統</h1><p class="muted">請使用管理人員建立的帳號登入</p></div>
+  <div><h1>FlowERP 進貨入庫系統</h1><p class="muted">{{demo?'可直接使用下方示範帳號登入試用':'請使用管理人員建立的帳號登入'}}</p></div>
   <p v-if="w.error" class="notice danger" role="alert">{{w.error}}</p>
   <section v-if="demo" class="notice info stack demo-accounts" aria-label="示範帳號"><p>示範帳號（密碼共用）：<template v-if="demo.password"><code>{{demo.password}}</code></template><template v-else>尚未設定</template></p><div v-for="a in demo.accounts" :key="a.email" class="row between"><span>{{a.label}}　<code>{{a.email}}</code></span><button type="button" :disabled="!demo.password" @click="fillDemo(a.email)">帶入{{a.label}}</button></div></section>
   <form class="stack" @submit.prevent="login"><label>電子郵件<input v-model="email" type="email" autocomplete="username" required maxlength="255"></label><label>密碼<input v-model="password" type="password" autocomplete="current-password" required></label><button class="primary" :disabled="w.busy">{{w.busy?'登入中…':'登入'}}</button></form>
-  <details class="small muted"><summary>關於此示範</summary>合成示範資料 · ERP-S004 · 尚未部署</details>
+  <details class="small muted"><summary>關於此示範</summary>所有商品、供應商與單據皆為虛構的示範資料</details>
  </main></div>
  <div v-else class="shell">
   <div v-if="menu" class="drawer-backdrop" @click="closeMenu"></div>

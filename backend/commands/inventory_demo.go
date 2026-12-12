@@ -18,7 +18,7 @@ func SeedDemo(ctx context.Context) error {
 		if _, err := db.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended('flowerp-demo-seed',0))"); err != nil {
 			return err
 		}
-		if _, err := db.Exec(ctx, "insert into products(sku,name,stock) values ('DEMO-ERP-S003-A','合成示範商品 A',0),('DEMO-ERP-S003-B','合成示範商品 B',0) on conflict(sku) do nothing"); err != nil {
+		if _, err := db.Exec(ctx, "insert into products(sku,name,stock) values ('DEMO-ERP-041','手沖濾紙 100 入',0),('DEMO-ERP-042','玻璃公道杯',0) on conflict(sku) do nothing"); err != nil {
 			return err
 		}
 		suppliers := []string{"山嵐茶品供應", "晨光咖啡原料", "日常包材供應", "禾穀食品商行", "淨好清潔用品"}
