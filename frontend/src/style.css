@@ -551,6 +551,16 @@ input[type=checkbox] {
   cursor:pointer;
   min-height:var(--ac-touch);
 }
+.demo-banner {
+  margin:0;
+  padding:var(--ac-space-2) var(--ac-space-4);
+  text-align:center;
+  font-size:var(--ac-fs-xs);
+  border-bottom:var(--ac-border-width) solid currentColor;
+}
+.demo-accounts code {
+  overflow-wrap:anywhere;
+}
 .login-page {
   min-height:100vh;
   display:grid;

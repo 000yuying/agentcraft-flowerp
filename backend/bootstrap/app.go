@@ -1,6 +1,9 @@
 package bootstrap
 
 import (
+	"errors"
+	"strings"
+
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -23,8 +26,13 @@ import (
 )
 
 func Options() laravel.Options {
+	// Configure 先於 Middleware 執行；以區域變數傳遞，避免平行測試共用套件層級狀態。
+	var proxies []string
 	return laravel.Options{
-		Configure: localport.Configure,
+		Configure: func(cfg *config.Config, env *config.Env) {
+			localport.Configure(cfg, env)
+			proxies = trustedProxies(env)
+		},
 		Routes: laravel.Routes{
 			Web:      routes.Web,
 			API:      routes.API,
@@ -32,6 +40,7 @@ func Options() laravel.Options {
 			Health:   "/up",
 		},
 		Middleware: func(m *laravel.Middleware, cfg *config.Config) {
+			m.Proxies = proxies
 			m.Web.Append(auth.Session[models.User]{})
 
 			m.Web.Append(inertia.Middleware{
@@ -53,6 +62,27 @@ func Options() laravel.Options {
 
 		Services: laravel.BuildServices(services.New),
 	}
+}
+
+// trustedProxies 讀取 TRUSTED_PROXIES（逗號分隔 IP／CIDR）；未設定時不信任任何 proxy。
+// 不接受 "*"：框架的 "*" 會信任任何直接連線者，示範站應明列 cloudflared 所在網段。
+func trustedProxies(env *config.Env) []string {
+	return env.Value("TRUSTED_PROXIES", nil, func(value string) ([]string, error) {
+		var list []string
+		for item := range strings.SplitSeq(value, ",") {
+			if item = strings.TrimSpace(item); item == "" {
+				continue
+			}
+			if item == "*" {
+				return nil, errors.New("must list IP addresses or CIDR networks; \"*\" isn't allowed")
+			}
+			if _, err := web.ParseProxies(item); err != nil {
+				return nil, errors.New("must be comma-separated IP addresses or CIDR networks, such as 172.16.0.0/12")
+			}
+			list = append(list, item)
+		}
+		return list, nil
+	})
 }
 
 func share(r *web.Request) (inertia.Props, error) {

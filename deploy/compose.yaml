@@ -15,6 +15,11 @@ x-app: &app
     SESSION_SECURE_COOKIE: "true"
     SESSION_SAME_SITE: lax
     LOG_CHANNEL: stderr
+    # 公開示範站與 Tunnel 設定（ERP-S011）；未設定時維持一般正式行為。
+    TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+    FLOWERP_DEMO_MODE: ${FLOWERP_DEMO_MODE:-false}
+    FLOWERP_DEMO_PASSWORD: ${FLOWERP_DEMO_PASSWORD:-}
+    FLOWERP_DEMO_RESET_MINUTES: ${FLOWERP_DEMO_RESET_MINUTES:-60}
 
 services:
   postgres:
@@ -53,6 +58,8 @@ services:
     stop_grace_period: 40s
     # 僅專用示範庫手動執行一次（互動確認），正式庫不要執行：
     # docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm app inventory:seed-demo
+    # 公開示範站（FLOWERP_DEMO_MODE=true 且庫名含 demo 段落）由主機排程呼叫：
+    # docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm app inventory:demo-reset
 
 volumes:
   postgres-data:

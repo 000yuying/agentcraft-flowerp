@@ -23,6 +23,10 @@
 | POSTGRES_USER | 本機 PostgreSQL 初始化帳號，勿用於全機共用資料庫的應用權限設計 |
 | POSTGRES_PASSWORD | 以 `openssl rand -hex 32` 產生的本機資料庫密碼 |
 | DATABASE_URL | PostgreSQL URI，主機為 postgres、埠為 5432；帳號／密碼／庫名須與初始化值一致，特殊字元須 URL 編碼 |
+| TRUSTED_PROXIES | 選填。受信任反向代理的 IP 或 CIDR，逗號分隔；空白＝不信任任何 proxy（預設）。不接受 `*` 與無效值（啟動失敗） |
+| FLOWERP_DEMO_MODE | 選填，預設 false。設為 true 才成為公開示範站 |
+| FLOWERP_DEMO_PASSWORD | 示範帳號共用密碼（至少 12 字元）；示範模式會公開顯示 |
+| FLOWERP_DEMO_RESET_MINUTES | 選填，預設 60（1～1440）；只用於畫面顯示 |
 
 Compose 固定 `APP_ENV=production`、`APP_DEBUG=false`、`SESSION_SECURE_COOKIE=true`、`SESSION_SAME_SITE=lax`、`LOG_CHANNEL=stderr`。production 不會自動關閉 APP_DEBUG，因此必須明確保持 false。
 
@@ -92,3 +96,33 @@ docker compose --env-file deploy/.env -f deploy/compose.yaml down --volumes
 | `POST /api/session` 錯誤帳密 | 401（應用程式可查詢資料庫） |
 | 執行身分 | uid 10001（非 root） |
 | PostgreSQL | healthy，未對外發布埠 |
+
+## ERP-S011：Tunnel 後的真實訪客 IP 與公開示範模式
+
+### TRUSTED_PROXIES
+
+框架 go.laravel.com v0.2.0 預設不信任任何 proxy，並刪除所有 X-Forwarded-* 標頭；經 Cloudflare Tunnel 時每個請求的來源 IP 都是 cloudflared 容器，登入每分鐘 5 次的限制會變成全站共用。設定 `TRUSTED_PROXIES` 後，`bootstrap/app.go` 把它交給框架的 `Middleware.Proxies`。
+
+框架解析方式（`web/proxy.go`）：
+
+- 只有直接連線者（RemoteAddr）落在清單內，才讀 X-Forwarded-For／Proto／Host；否則全部刪除，訪客自己送的標頭無效。
+- X-Forwarded-For 由右往左找第一個**不在清單內**的位址當訪客 IP；全部都受信任時取最左邊。
+- 多個 X-Forwarded-For 標頭會依序合併後再解析。
+
+Cloudflare → cloudflared → FlowERP 的路徑：
+
+- Cloudflare 官方文件（developers.cloudflare.com/fundamentals/reference/http-headers/）：請求原本沒有 X-Forwarded-For 時，值與 CF-Connecting-IP 相同（即訪客 IP）；原本已有時，Cloudflare 把連線到 Cloudflare 的 IP **附加在最後**。
+- cloudflared 原始碼（master 分支的 proxy/proxy.go、ingress/origin_proxy.go）沒有設定或改寫 X-Forwarded-For，推論為原樣轉送；**這點只讀了原始碼，未以實際封包驗證**，也未核對主機上使用的 cloudflared 版本。
+- 因此應用程式看到的是 `X-Forwarded-For: <訪客自帶的值…>, <訪客真實 IP>`，直接連線者是 cloudflared 容器。框架取最右側非受信任位址＝訪客真實 IP；訪客自行偽造的左側位址不會被採用。
+
+建議值：填 cloudflared 所在 Docker 網路（例如 web_net）的子網段，以 `docker network inspect <網路名稱>` 查詢實際值，填成 `TRUSTED_PROXIES=<web_net 子網段>`。不確定子網時可暫用 Docker 預設位址池 `172.16.0.0/12`，但同網路的其他容器也能偽造標頭，較嚴謹的做法是固定 cloudflared 的容器 IP 並只填該位址。不要填 Cloudflare 的公開 IP 範圍：經 Tunnel 時 Cloudflare 不是直接連線者。
+
+### 公開示範模式
+
+設定方式與會被擋下的情況見 README「公開示範模式」。部署重點：
+
+- `DATABASE_URL` 的資料庫名稱須含獨立 `demo` 分段（例如 `<專案>_demo`），否則 `inventory:demo-reset` 拒絕執行。
+- 主機排程（systemd timer 等，由基礎設施另行設定）呼叫：`docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm app inventory:demo-reset`；成功輸出一行「示範資料已重置：…，耗時 … 秒。」並以 0 結束，失敗以非零結束且資料維持原狀。
+- 重置在單一交易內：先取得 advisory lock 防止重複執行，以 EXCLUSIVE 鎖住相關資料表（擋寫入、不擋一般查詢），刪除 api_tokens、stock_receipts、receipt_order_lines、receipt_orders、products、storage_locations、suppliers、users 與 Session 資料表，再放入示範資料與兩個示範帳號。不動 migrations、cache、jobs。
+- 本機實測（PostgreSQL 18.3、production 設定）：每次約 1.2～1.3 秒。
+- 登入後的 POST 寫入（建單、點收、舊版入庫）依解析後的訪客 IP 每分鐘 60 次，與帳號無關；需搭配正確的 TRUSTED_PROXIES，否則所有訪客仍共用 cloudflared 的額度。

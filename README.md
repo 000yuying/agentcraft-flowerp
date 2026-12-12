@@ -120,7 +120,7 @@ go run . inventory:seed-accounts
 **系統會擋下的情況：**
 
 - 沒有設定 `FLOWERP_DEMO_PASSWORD`，或密碼太短。
-- 正式環境（`APP_ENV=production`）。
+- 正式環境（`APP_ENV=production`）且沒有開啟公開示範模式；開啟時資料庫名稱必須含 `demo` 分段，見下方「公開示範模式」。
 - 資料庫不在本機，而且名稱裡也沒有 `demo`、`test`、`testing`、`e2e` 這類分段（例如 `flowerp_demo`）。
 
 ### 6. 啟動網站
@@ -140,6 +140,44 @@ go run . serve --host 127.0.0.1
 - **只允許本機連線：** 本機開發模式只在 `127.0.0.1`（你自己的電腦）上開啟。
 - **換埠號：** 埠號是網址冒號後面的數字，預設是 `8120`。要換的話改 `backend/.env` 的 `APP_PORT`，再重新啟動；在終端機直接指定的環境變數會優先於設定檔。
 - **一邊改畫面一邊看結果：** 另開一個終端機，在 `frontend` 資料夾執行 `npm run dev`，打開 <http://127.0.0.1:8122/inventory/>。這個開發畫面的埠號固定是 `APP_PORT` 加 2，資料會轉給 `APP_PORT` 上的後端，所以後端也要同時開著。
+
+### 公開示範模式（選用）
+
+公開示範站讓任何人不用申請帳號就能試用：登入頁直接列出兩組示範帳密，資料定期整批重置。
+**只用在專用的示範資料庫**；一般部署不要開啟。
+
+需要設定的環境變數：
+
+| 名稱 | 用途 |
+| --- | --- |
+| `FLOWERP_DEMO_MODE` | 設為 `true` 才開啟示範模式；預設關閉 |
+| `FLOWERP_DEMO_PASSWORD` | 兩個示範帳號共用的密碼，至少 12 個字元；**會公開顯示在登入頁**，不要和任何真實密碼重複 |
+| `FLOWERP_DEMO_RESET_MINUTES` | 畫面上顯示的重置間隔（分鐘），預設 60；只用於顯示，實際多久重置一次由主機排程決定 |
+| `TRUSTED_PROXIES` | 放在 Cloudflare Tunnel 等反向代理後面時，填代理的 IP 或網段，才能分辨每位訪客的真實 IP；說明見 [Docker 正式設定](docs/deployment/docker.md) |
+
+開啟後：
+
+- 登入頁顯示 operator@test.com（入庫員）與 viewer@test.com（檢視者）及共用密碼，按「帶入」就會填好帳密。
+- 每一頁最上方顯示「這是示範環境，資料每 N 分鐘重置」。
+- 關閉時這些內容完全不出現，`/api/demo` 回 404，任何回應都不含密碼。
+
+重置資料（給排程用，不會詢問確認）：
+
+```sh
+go run . inventory:demo-reset
+# 容器：docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm app inventory:demo-reset
+```
+
+看到 `示範資料已重置：商品 42 筆、入庫單 120 筆、示範帳號 2 個，耗時 … 秒。` 就代表完成。
+它會在同一個交易（全部成功或全部取消）裡清掉所有商品、供應商、儲位、單據、使用者與登入 Token，再放回示範資料與兩個示範帳號；資料表結構與 migration 紀錄不動。重置途中失敗會整筆取消，資料維持原狀；重置期間訪客仍能瀏覽舊資料，送出的寫入會稍候。
+
+**系統會擋下的情況（以非零結束碼結束，並說明原因）：**
+
+- 沒有設定 `FLOWERP_DEMO_MODE=true`。
+- 資料庫名稱沒有獨立的 `demo` 分段（例如 `flowerp_demo` 可以，`flowerpdemo`、`flowerp_test` 都不行）。
+- 沒有設定 `FLOWERP_DEMO_PASSWORD`，或少於 12 個字元。
+
+其他保護：示範站大家共用同一組帳號，所以登入後的建單與點收改成**依訪客 IP** 計算，每個 IP 每分鐘最多 60 次，超過回 429，不會因為一個人狂按而擋到其他訪客。系統目前沒有修改密碼、建立或停用使用者的網頁或 API，訪客無法改掉示範帳號。
 
 ### 用 Docker 容器執行（選用）
 
@@ -248,7 +286,9 @@ Docker 是把程式連同執行環境打包成「容器」的工具，方便搬�
 | 送出後結果不明，使用者不知道能不能重送 | 送出前把內容依操作者存在 sessionStorage（分頁暫存空間），結果不明時保留原內容供重試 | `frontend/src/workspace.ts`、`frontend/src/views/CreateOrderView.vue`、`frontend/src/views/ReceivingView.vue` |
 | 只靠隱藏按鈕擋不住沒有權限的人 | 建單與點收在後端檢查是否為 operator | `backend/actions/receipts.go`、`backend/actions/receipt_orders.go` |
 | API 文件和實際程式不一致 | 測試雙向比對 OpenAPI 規格與正式路由的路徑與方法 | `docs/api/openapi.json`、`backend/tests/feature/openapi_contract_test.go` |
-| 示範帳號被誤建到正式資料庫 | 密碼只從環境變數讀取；正式環境、非本機且名稱不像示範／測試的資料庫一律拒絕 | `backend/commands/inventory_accounts.go` |
+| 示範帳號被誤建到正式資料庫 | 密碼只從環境變數讀取；正式環境（未開示範模式）、非本機且名稱不像示範／測試的資料庫一律拒絕 | `backend/commands/inventory_accounts.go` |
+| 放在 Tunnel 後面時所有訪客看起來是同一個 IP，一人連錯就讓大家都不能登入 | `TRUSTED_PROXIES` 只信任指定代理送來的 X-Forwarded-For；登入後寫入另依真實 IP 限流 | `backend/bootstrap/app.go`、`backend/routes/api.go` |
+| 公開示範站被改壞或塞滿資料 | `inventory:demo-reset` 三道閘門通過才執行，單一交易清空並重建 | `backend/commands/inventory_demo_reset.go` |
 | 手機上建單按了沒反應 | 小螢幕把品項表格改成上下排列，不再需要橫向捲動 | `frontend/src/views/CreateOrderView.vue` |
 
 ---

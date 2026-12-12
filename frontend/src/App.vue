@@ -8,10 +8,12 @@ import OrdersView from './views/OrdersView.vue';
 import CreateOrderView from './views/CreateOrderView.vue';
 import ReceivingView from './views/ReceivingView.vue';
 import DetailView from './views/DetailView.vue';
+import {loadDemo,demoNotice,type DemoInfo} from './lib/demo';
 const route=ref(location.hash.slice(1)||'/dashboard');
 const menu=ref(false),menuButton=ref<HTMLButtonElement|null>(null),drawer=ref<HTMLElement|null>(null);
 const email=ref(''),password=ref('');
 const search=ref('');
+const demo=ref<DemoInfo|null>(null);
 const recovery=ref<'order'|'receive'|null>(null);
 const theme=ref(localStorage.getItem('flowerp.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 const nav=[{path:'/dashboard',title:'儀表板',icon:'▦'},{path:'/inventory',title:'庫存',icon:'▤'},{path:'/receipts',title:'入庫單',icon:'▧'},{path:'/receiving',title:'點收入庫',icon:'⌗'},{path:'/products',title:'商品',icon:'◇'}];
@@ -27,18 +29,21 @@ function keyboard(e:KeyboardEvent){if(!menu.value)return;if(e.key==='Escape')clo
 async function openMenu(){menu.value=true;setTimeout(()=>drawer.value?.querySelector('button')?.focus(),0)}
 async function login(){w.error='';w.busy=true;try{w.session=await request<Session>('/session',null,'POST',{email:email.value,password:password.value});password.value='';try{recovery.value=readPending('order')?'order':readPending('receive')?'receive':null}catch{recovery.value=null}if(!location.hash||location.hash==='#main')location.hash='/dashboard';await refresh()}catch(e){w.error=describeError(e)}finally{w.busy=false}}
 async function logout(){w.error='';try{await api('/session','DELETE');w.session=null;w.products=[];w.dashboard=null}catch(e){fail(e)}}
+function fillDemo(account:string){email.value=account;password.value=demo.value?.password??''}
 function skipMain(){document.getElementById('main')?.focus()}
 function submitSearch(){location.hash='/inventory?q='+encodeURIComponent(search.value)}
-onMounted(()=>{document.documentElement.dataset.theme=theme.value;if(w.session)void refresh();window.addEventListener('hashchange',changed);window.addEventListener('keydown',keyboard)});
+onMounted(()=>{document.documentElement.dataset.theme=theme.value;void loadDemo().then(info=>demo.value=info);if(w.session)void refresh();window.addEventListener('hashchange',changed);window.addEventListener('keydown',keyboard)});
 onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeEventListener('keydown',keyboard)});
 </script>
 <template>
  <a class="skip" href="#main" @click.prevent="skipMain">跳至主要內容</a>
+ <p v-if="demo" class="demo-banner warning" role="note">{{demoNotice(demo.reset_minutes)}}</p>
  <main v-if="!knownPage" class="card empty"><h1>404 找不到頁面</h1><p>此網址不存在。</p><a href="#/">回首頁</a></main>
  <div v-else-if="!w.session" class="login-page"><main id="main" tabindex="-1" class="card login-card stack">
   <div class="row between"><div class="brand"><span class="brand-symbol">F</span><span>FlowERP</span></div><button class="icon-button" aria-label="切換深淺色模式" @click="toggleTheme">{{theme==='light'?'☾':'☀'}}</button></div>
   <div><h1>FlowERP 進貨入庫系統</h1><p class="muted">請使用管理人員建立的帳號登入</p></div>
   <p v-if="w.error" class="notice danger" role="alert">{{w.error}}</p>
+  <section v-if="demo" class="notice info stack demo-accounts" aria-label="示範帳號"><p>示範帳號（密碼共用）：<template v-if="demo.password"><code>{{demo.password}}</code></template><template v-else>尚未設定</template></p><div v-for="a in demo.accounts" :key="a.email" class="row between"><span>{{a.label}}　<code>{{a.email}}</code></span><button type="button" :disabled="!demo.password" @click="fillDemo(a.email)">帶入{{a.label}}</button></div></section>
   <form class="stack" @submit.prevent="login"><label>電子郵件<input v-model="email" type="email" autocomplete="username" required maxlength="255"></label><label>密碼<input v-model="password" type="password" autocomplete="current-password" required></label><button class="primary" :disabled="w.busy">{{w.busy?'登入中…':'登入'}}</button></form>
   <details class="small muted"><summary>關於此示範</summary>合成示範資料 · ERP-S004 · 尚未部署</details>
  </main></div>

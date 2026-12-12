@@ -90,3 +90,7 @@ ERP-S005 提交補充：git add 因 worktree index.lock 在沙箱外而遭拒，
 ## ERP-S010 README 新手友善版（2026-12-11）
 
 README 改為「使用說明（新手友善版）」，涵蓋尚未進 develop 的 ERP-S007 容器、ERP-S008 手機建單與 ERP-S009 示範帳號；以框架與專案原始碼查證成功訊息、8120 埠號、路由與權限，保留「為什麼做這個」與兩張截圖；ERP-S006 版 README 保留於開發紀錄。前端 11 通過、建置、go vet、契約測試、以專用驗收庫執行的 go test ./...、兩項規範檢查與 git diff --check 通過；暫時埠 8192 實際啟動確認成功訊息後關閉。未修改程式，未 commit 或推送。詳見 [ERP-S010](ai/ERP-S010.md)。
+
+## ERP-S011 公開示範站與真實訪客 IP（2026-12-12）
+
+新增 `TRUSTED_PROXIES`（框架 Middleware.Proxies）讓 Tunnel 後的登入限流依訪客 IP；`FLOWERP_DEMO_MODE` 開啟時提供 `/api/demo`、登入頁示範帳密與全頁重置提示，`inventory:demo-reset` 經三道閘門後於單一交易清空重建；登入後 POST 依真實 IP 每分鐘 60 次。go vet、以本機驗收庫執行的 go test ./...、前端 13 項測試與建置、實機重置（約 1.2 秒）與服務冒煙測試通過；E2E、映像建置與實際 Tunnel 流量未驗證。未 commit 或部署。詳見 [ERP-S011](ai/ERP-S011.md)。
