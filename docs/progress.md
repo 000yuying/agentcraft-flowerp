@@ -63,7 +63,6 @@ feat/ERP-S004-ui-redesign 已新增供應商、儲位、預計單及逐項實收
 
 保留第一輪修改，首頁改進入 Vue 登入／儀表板，未知網址提供繁中 404；新增僅非 production 啟用的離線 Swagger `/docs` 與原檔 `/docs/openapi.json`。首頁 HTTP／404、Swagger／production 與 14 操作雙向契約測試、Go vet、前端 5 項純測試／建置及規範檢查通過。新增首頁瀏覽器導向測試，共可載入 14 個桌面／手機 E2E，未實跑；資料庫、瀏覽器與人工驗收仍待沙箱外完成。Token 僅存記憶體，整頁載入需重新登入。未提交或部署，Portal 全域索引交派工者同步；完整證據見 docs/ai/ERP-S004.md 第二輪小節。
 
-
 ## ERP-S004 第三輪（2026-12-07）
 
 同帳號改為多個獨立一小時 Token，資料庫僅存雜湊，登出只撤銷目前 Token；新增向前遷移並保留舊效期。前端 sessionStorage 恢復分頁登入、401 清除並提示登入過期，側欄改 100dvh sticky，登入及儀表板移除標語。7 項前端測試、型別／建置、14 操作雙向契約與登入契約、首頁／Swagger／production 404、Go vet 及規範檢查通過。完整 Go 測試的 15 項資料庫 feature 因沙箱拒絕 PostgreSQL 連線而失敗，並非自動略過；遷移、瀏覽器及人工驗收待沙箱外執行。未提交或發布；Portal 全域索引在可寫範圍外，請派工者依 docs/ai/ERP-S004.md 第三輪同步。
@@ -77,6 +76,10 @@ ERP-S005 提交補充：git add 因 worktree index.lock 在沙箱外而遭拒，
 ## ERP-S006 面試作品說明（2026-12-08）
 
 根目錄 README 改為繁體中文作品介紹，核對入庫功能、交易與冪等實作、權限、OpenAPI、啟動埠號及既有測試指令；原 README 逐位元組保留於 docs/development-log.md。預留截圖路徑，未新增圖片、修改程式或設定。兩項規範檢查與 git diff --check 通過；本輪未執行產品測試、建立 commit、合併或部署。任務及交接見 [ERP-S006](ai/ERP-S006.md)。Portal 全域索引位於可寫範圍外，未同步，交由派工者依任務紀錄更新。
+
+## ERP-S008 手機建立預計入庫單（2026-12-09）
+
+`feat/ERP-S008-mobile-create` 修正手機建立預計入庫單無法送出：品項表格原強制 720px 寬，改為手機直向欄位並明示 submit 類型；E2E 新增原生驗證與頁寬檢查。2026-12-09 Claude 以乾淨資料庫實跑 E2E，桌面＋手機 14 項全過；前端單元測試 11 項、建置、go vet 通過。未合併。
 
 ## ERP-S009 示範帳號 seed（2026-12-09）
 
