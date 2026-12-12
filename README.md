@@ -1,125 +1,294 @@
-# FlowERP｜倉儲入庫管理系統
+# FlowERP 倉儲入庫管理 使用說明
 
-供中小型倉儲的入庫人員與管理者建立預計入庫單、核對到貨內容，並依實收結果更新庫存。
+FlowERP 是一個倉儲入庫管理系統，給中小型倉庫的入庫人員與管理者使用；目前在自己的電腦上執行，也已備好打包成 Docker 容器的設定。
+
+它可以幫你：
+
+- 先建立「預計入庫單」，記下供應商預計送來哪些商品、各幾件。
+- 貨到時用單號（手動輸入或掃描槍）找出單據，逐項核對實際收到的數量與品況。
+- 依「實際點收」的結果增加庫存，而不是照預計數量入帳。
+- 在儀表板查看低庫存商品、今日入庫量、待點收單據與近 30 天入庫趨勢。
+- 讓入庫員負責建單與點收、讓檢視者只能查詢。
+
+> **重要原則：** FlowERP 以「實際收到多少、品況如何」作為入帳依據；商品本身損壞的數量**不會**加入可用庫存。
+> 點收確認後就**不能**修改原單；網路不穩重複送出時，系統**不會**重複增加庫存。
+> 它目前只處理入庫流程，**不是**完整的 ERP（整合採購、銷售、會計的企業管理系統），也還沒有正式上線。
+
+---
 
 ## 為什麼做這個
 
-到貨數量與預計數量不符時，若直接照單入帳，帳面庫存就可能與現場不同。網路不穩造成重複送出，也可能讓同一批貨被重複計入。FlowERP 以實際點收的數量與品況作為入帳依據，保留單據紀錄，並處理重送請求以避免重複增加庫存。
+供應商說好送 100 箱，到貨時卻只有 96 箱，其中 2 箱外箱還壓壞了。
+如果照單直接入帳，帳上會多出 4 箱，等到盤點才發現對不起來。
+現場網路不穩時，按了「確認入庫」沒反應、再按一次，同一批貨還可能被算兩次。
+FlowERP 讓入庫人員逐項填實收數量與品況再入帳，並辨認重複送出的請求，讓帳上庫存跟倉庫裡一致。
 
-## 主要功能
-
-- 營運儀表板：查詢低庫存品項、當日入庫量、待點收單據與近 30 天入庫趨勢。
-- 預計入庫單：選擇供應商、商品與預計數量，建立到貨核對依據。
-- 單號點收：手動輸入或以鍵盤輸入型掃描槍帶入單號，查詢單據並逐項核對。
-- 依實收入帳：記錄實收數量、儲位與品況，商品損壞時不增加可用庫存。
-- 庫存與單據查詢：查看商品庫存、單據狀態及各品項點收後的庫存紀錄。
-- 角色權限控管：入庫人員（operator）可建立與點收，檢視者（viewer）只能查詢。
-- API 文件：非 production 環境提供 Swagger UI，可查閱與試呼叫 API。
-
-## 技術棧
-
-- 語言：Go、TypeScript。
-- 框架：Laravel Go v0.2.0。
-- 資料庫：PostgreSQL；CI 使用 18.3。
-- 前端：Vue 3、Vite、CSS。
-- API 規格：OpenAPI 3.1、Swagger UI。
-- 測試：Go testing、Node.js 內建測試、Playwright、vue-tsc 型別檢查。
-- CI：GitHub Actions，執行 Go 測試與建置、前端測試與建置、工程規範一致性檢查。
-
-## 技術亮點
-
-- **冪等鍵與重送內容比對**：建立單據及單筆入庫使用 Idempotency-Key，同一操作者以同鍵重送相同內容時回傳原結果，內容不同則拒絕，避免重複入帳。（`backend/actions/receipts.go`、`backend/actions/receipt_orders.go`）
-- **PostgreSQL 交易與列鎖**：將庫存更新與入庫紀錄放在同一交易，以 `FOR UPDATE` 鎖住商品；點收另鎖定單據，避免同時操作互相覆蓋，失敗時整筆回滾。（`backend/actions/receipts.go`、`backend/actions/receipt_orders.go`）
-- **實收與品況分開記錄**：保留預計量、實收量、儲位與品況；商品損壞不增加庫存，已點收單據以原內容重送時不再次入帳。（`backend/actions/receipt_orders.go`）
-- **前端保存待確認請求**：送出前以 sessionStorage 保存依操作者區分的重試內容；結果不明時保留原內容，讓重新登入後仍能重試。（`frontend/src/workspace.ts`、`frontend/src/views/CreateOrderView.vue`、`frontend/src/views/ReceivingView.vue`）
-- **後端角色查核**：建立及點收時在後端驗證 operator 角色，避免只靠前端隱藏按鈕限制寫入。（`backend/actions/receipts.go`、`backend/actions/receipt_orders.go`）
-- **OpenAPI 與正式路由雙向比對**：測試核對規格與應用程式的路徑、方法，協助發現漏列或過時端點；Swagger 靜態資產隨 Repo 保存，文件介面不依賴 CDN。（`docs/api/openapi.json`、`backend/tests/feature/openapi_contract_test.go`、`backend/handlers/apidocs/docs.go`）
+---
 
 ## 畫面
 
 ![營運儀表板](docs/images/dashboard.png)
 ![點收入庫](docs/images/receiving.png)
 
-## 本機啟動
+---
 
-正式環境容器（Docker）的建置與驗證方式見 [docs/deployment/docker.md](docs/deployment/docker.md)。
+## 一、第一次啟動要怎麼設定？
 
-準備 Go 1.27.4、Node.js 22、npm 與可連線的 PostgreSQL，建立專用開發資料庫。以下指令從 Repo 根目錄開始執行。
+開始前，請先確認電腦已經裝好：
 
-1. 複製環境檔，編輯 `backend/.env` 的 `DATABASE_URL`，指向自己的開發資料庫；`APP_PORT` 預設為 8120。
+| 工具 | 用途 |
+| --- | --- |
+| Go 1.27.4 | 執行後端程式（網站伺服器與指令） |
+| Node.js 22 與 npm | 安裝並建置前端畫面 |
+| PostgreSQL | 資料庫，存放商品、單據、庫存與帳號；請建立一個**專用的開發資料庫** |
+| Git | 取得與管理程式碼 |
+| Docker（選用） | 只有要用容器方式執行時才需要，見本章最後 |
 
-   ```sh
-   cp backend/.env.example backend/.env
-   ```
+以下指令從 FlowERP 資料夾（Repo 根目錄，也就是專案程式資料夾的最上層）開始執行。
 
-2. 安裝依賴並建置前端。
-
-   ```sh
-   npm ci --prefix frontend
-   npm run build --prefix frontend
-   cd backend
-   go mod download
-   ```
-
-3. 在 `backend/` 產生 APP_KEY、執行遷移，互動建立自己的帳號；角色選 operator 或 viewer，沒有預設帳密。
-
-   ```sh
-   go run . key:generate
-   go run . migrate
-   go run . inventory:create-user
-   ```
-
-4. 可選擇在專用示範資料庫執行 `go run . inventory:seed-demo`，確認後加入合成商品與單據。若要建立固定的示範帳號，先在執行環境設定 `FLOWERP_DEMO_PASSWORD`（至少 12 個字元，不接受指令參數），再執行 `go run . inventory:seed-accounts`，會建立或更新 `operator@test.com`（入庫員）與 `viewer@test.com`（檢視者）；production 與非本機、非 demo／test 資料庫一律拒絕。接著啟動：
-
-   ```sh
-   go run . serve --host 127.0.0.1
-   ```
-
-預設入口為 <http://127.0.0.1:8120/>，登入後進入儀表板；非 production 的 Swagger UI 位於 <http://127.0.0.1:8120/docs>。
-
-開發前端時另開終端機，在 `frontend/` 執行 `npm run dev`，開啟 <http://127.0.0.1:8122/inventory/>。Vite 使用 `APP_PORT + 2`，API 代理指向後端 `APP_PORT`；程序環境變數優先於 `backend/.env`。詳細操作及歷史差異見[開發操作紀錄](docs/development-log.md)。
-
-## 測試
-
-前端純測試、型別檢查與建置：
+### 1. 建立設定檔
 
 ```sh
-npm test --prefix frontend
-npm run typecheck --prefix frontend
+cp backend/.env.example backend/.env
+```
+
+接著打開 `backend/.env`，把 `DATABASE_URL`（資料庫連線網址）改成指向你自己的開發資料庫。
+這個指令成功時不會顯示任何訊息。
+**請一定要建立這個設定檔：** 它把執行模式設為本機開發（`APP_ENV=local`），少了它，網站會用正式環境的規則運作，在本機打不開頁面。
+
+### 2. 安裝套件並建置前端畫面
+
+```sh
+npm ci --prefix frontend
 npm run build --prefix frontend
+cd backend
+go mod download
 ```
 
-後端測試與靜態檢查，在 `backend/` 執行；完整測試需可連線且已遷移的專用測試資料庫，請勿指向正式或需保留的資料：
+- 安裝套件時看到 `added ... packages`，而且沒有 `npm error`，就代表成功。
+- 建置畫面最後看到 `✓ built in ...`，就代表畫面已經產生。
+- `go mod download` 成功時不會顯示任何訊息。
+
+### 3. 產生金鑰並建立資料表
+
+以下在 `backend` 資料夾執行：
 
 ```sh
-go test ./...
-go vet ./...
+go run . key:generate
+go run . migrate
 ```
 
-只核對 OpenAPI 與路由契約，不需資料庫連線：
+- 產生金鑰看到 `Application key set.` 就代表成功；金鑰會寫進 `backend/.env`。
+- 建立資料表（migrate，依序套用資料表結構更新）看到 `... migrations ran.` 就代表成功；已經建過時會顯示 `No pending migrations found.`。
+
+### 4. 建立你自己的登入帳號
+
+系統沒有預設帳號密碼，請自己建立：
 
 ```sh
-go test ./tests/feature -run 'OpenAPI|Contract' -v
+go run . inventory:create-user
 ```
 
-瀏覽器 E2E 在 `frontend/` 執行 `npm run e2e`。需事先建置前端、備妥 Playwright 瀏覽器及 Go 依賴快取；腳本不下載瀏覽器或 Go 依賴。`DATABASE_URL` 必須指向本機獨立驗收資料庫，名稱以 `_erp_s003` 或 `_e2e` 結尾；腳本會遷移並新增驗收資料。執行前先關閉占用 `APP_PORT` 的服務；使用既有 Chrome 可執行 `ERP_E2E_BROWSER_CHANNEL=chrome npm run e2e`。
+依序輸入電子郵件、角色和兩次密碼：
 
-工程規範檢查從根目錄執行；這兩項只驗證規範一致性：
+- 角色輸入 `operator`（入庫員，可以建單與點收）或 `viewer`（檢視者，只能查詢）。
+- 密碼至少 12 個字元、最多 72 位元組，輸入時畫面不會顯示。
+
+看到 `帳號已建立；請在入庫畫面登入。` 就代表成功；同一個電子郵件已經存在時會被拒絕，不會覆蓋原本的密碼或權限。
+**千萬不要把密碼交給 AI Agent（會自己寫程式的 AI 助手），也不要把 `backend/.env` 推上 Git。**
+
+### 5.（選用）放入示範資料與示範帳號
+
+只在**專用的示範或測試資料庫**這樣做，不要用在需要保留的資料上。
 
 ```sh
-node scripts/check-standard.mjs
-node workspace-packages/engineering-standard/scripts/check.mjs
+go run . inventory:seed-demo
 ```
 
-## 專案狀態與限制
+系統會先問你是否確定，回答確定後看到 `示範商品已備妥；既有商品庫存未重設。` 就代表完成。
+它會加入虛構的商品、供應商、儲位與單據，不會清掉原本的庫存。
 
-- 目前為私人作品，聚焦入庫流程；尚未正式部署，也尚未完成整套 ERP。
-- 儲位用於點收紀錄；尚未實作分儲位庫存、儲位容量與儲位格管理。
-- 數量採整數；點收確認後無法修改原單，尚無拆批點收流程。
-- 掃描功能接收鍵盤輸入型掃描槍的單號，未實作相機條碼辨識。
-- 登入與待確認請求保存在 sessionStorage；關閉分頁後不保留，登入憑證有效期為一小時。
-- 路由契約測試尚非完整請求／回應 schema 驗證；ERP-S004 已由本人人工驗收；Playwright 端對端測試仍待在乾淨資料庫重新實跑，詳見[專案進度](docs/progress.md)及[任務紀錄](docs/ai/ERP-S005.md)。
+要建立固定的示範帳號，先在終端機設定環境變數 `FLOWERP_DEMO_PASSWORD`（至少 12 個字元），再執行：
 
-## 開發方式
+```sh
+go run . inventory:seed-accounts
+```
 
-本專案以 AI Agent 協作開發，每次變更經本人審查程式碼與測試結果後才合併；詳細任務紀錄見 [docs/](docs/)，原 README 的操作與驗收內容完整保留於[開發操作紀錄](docs/development-log.md)。
+看到 `operator@test.com（入庫員）、viewer@test.com（檢視者）已備妥；既有角色與密碼已更新。` 就代表成功。
+密碼只能用環境變數提供，不接受寫在指令後面；重跑會把這兩個帳號的角色與密碼更新成目前設定的值。
+
+**系統會擋下的情況：**
+
+- 沒有設定 `FLOWERP_DEMO_PASSWORD`，或密碼太短。
+- 正式環境（`APP_ENV=production`）。
+- 資料庫不在本機，而且名稱裡也沒有 `demo`、`test`、`testing`、`e2e` 這類分段（例如 `flowerp_demo`）。
+
+### 6. 啟動網站
+
+在 `backend` 資料夾執行：
+
+```sh
+go run . serve --host 127.0.0.1
+```
+
+看到 ``Server running at `http://127.0.0.1:8120`. Press Ctrl+C to stop.``，就代表網站已經啟動。
+打開瀏覽器連到 <http://127.0.0.1:8120/>，會看到登入頁；登入後進入儀表板。
+要關閉網站時，在終端機按 `Ctrl+C`。
+
+### 本機設定
+
+- **只允許本機連線：** 本機開發模式只在 `127.0.0.1`（你自己的電腦）上開啟。
+- **換埠號：** 埠號是網址冒號後面的數字，預設是 `8120`。要換的話改 `backend/.env` 的 `APP_PORT`，再重新啟動；在終端機直接指定的環境變數會優先於設定檔。
+- **一邊改畫面一邊看結果：** 另開一個終端機，在 `frontend` 資料夾執行 `npm run dev`，打開 <http://127.0.0.1:8122/inventory/>。這個開發畫面的埠號固定是 `APP_PORT` 加 2，資料會轉給 `APP_PORT` 上的後端，所以後端也要同時開著。
+
+### 用 Docker 容器執行（選用）
+
+Docker 是把程式連同執行環境打包成「容器」的工具，方便搬到伺服器上執行。
+專案已備好容器設定：容器以正式環境模式執行，只接受本機連線，資料表會在網站啟動前自動建立，但**不會**自動放入示範資料。
+完整步驟、環境變數與已驗證的結果，見 [Docker 正式設定](docs/deployment/docker.md)。
+
+---
+
+## 二、日常怎麼操作？（常見情境）
+
+登入後，左側選單有「儀表板」「庫存」「入庫單」「點收入庫」「商品」。
+手機上選單會收進左上角的「☰」按鈕。
+
+### 1. 建立預計入庫單
+
+到「入庫單」，按「建立預計入庫單」。
+選擇供應商，再逐列選商品、填預計數量，最後送出。
+
+- 這一步**只是記錄預計到貨**，不會增加庫存。
+- 每張單最多 50 列，同一個商品不能重複出現。
+- 手機上也可以建單：品項會改成上下排列，不用左右滑動。
+- **系統會擋下的情況：** 檢視者不能建單；沒選供應商、沒選商品，或數量不是 0～1,000,000 的整數。
+
+### 2. 到貨時點收入庫
+
+到「點收入庫」，輸入入庫單號或供應商單號後按 Enter 查詢。
+鍵盤輸入型掃描槍（掃完會自動送出文字的條碼槍）可以直接掃單號。
+
+找到單據後，逐項填寫：
+
+- **實收數量：** 實際收到幾件。
+- **儲位：** 放到哪個位置。
+- **品況：** 良好、外箱破損，或品項損壞。
+
+畫面會先顯示「確認前摘要」與入庫後的庫存預估，按「確認入庫」後才真的入帳。
+
+- 品況選「品項損壞」的數量**不會**加入可用庫存；「外箱破損」仍會入庫。
+- **確認後就不能修改這張單**，請先核對清楚。
+- **系統會擋下的情況：** 檢視者不能點收；同一個供應商單號對應到多張單據時，會請你改用入庫單號查詢。
+
+### 3. 網路不穩、不確定有沒有送出成功
+
+建單或點收時，系統會先把這次的內容暫存在瀏覽器分頁裡。
+如果送出後沒有收到明確結果，畫面會保留原本的內容，讓你按「以原內容重試建立」或「以原內容重試點收」。
+
+- 用原內容重試時，系統認得是同一筆操作，會直接回傳第一次的結果，**不會**重複入帳。
+- 如果同一筆操作被改成不同內容再送，系統會拒絕，避免誤算。
+- 還有一張單的點收結果待確認時，要先把那張處理完，才能點收另一張。
+
+### 4. 查詢庫存與單據
+
+- **儀表板：** 低庫存提醒、今日點收統計、待點收單據與近 30 天趨勢。
+- **庫存：** 每個商品目前的可用庫存，可以用上方搜尋框找商品名稱或編號。
+- **入庫單：** 所有單據與狀態，點進去可以看每個品項點收後的庫存紀錄。
+
+檢視者可以看所有查詢畫面，但畫面會提示「此帳號只能檢視」。
+
+### 5. 登入與登出
+
+- 登入後一小時會自動失效，需要重新登入。
+- 登入狀態與待確認的重試內容存在這個分頁的暫存空間；關掉分頁就會清掉。
+- 同一台電腦每分鐘最多嘗試登入 5 次，超過要稍等再試。
+
+### 6. 查看 API 文件
+
+本機開發模式下，打開 <http://127.0.0.1:8120/docs> 可以看到 Swagger UI（自動產生的 API 說明頁），API 是程式之間溝通的介面。
+文件需要的檔案都放在 Repo 內，不需要連外網。
+正式環境（包含 Docker 容器）會關閉這個頁面。
+
+---
+
+## 三、目前狀態與限制
+
+- 目前是私人作品，聚焦入庫流程；還沒有正式部署，也不是完整的 ERP。
+- 儲位只記在點收紀錄上；還沒有「每個儲位各有多少庫存」、儲位容量或儲位格管理。
+- 數量只能是整數；點收確認後不能修改原單，也還不能分批點收。
+- 掃描只支援會輸入文字的掃描槍，還不能用手機相機掃條碼。
+- 選單中的「供應商」「報表」還在規劃中，目前點不開。
+- 容器設定已在本機實際建置與驗證；正式伺服器版本（共用資料庫、映像推送、HTTPS 下的行為）還沒做。
+- 最新進度見 [docs/progress.md](docs/progress.md)。
+
+---
+
+## 四、給開發者：技術組成與設計重點
+
+### 技術組成
+
+| 用途 | 使用技術 |
+| --- | --- |
+| 後端與指令 | Go、Laravel Go v0.2.0 |
+| 資料庫 | PostgreSQL（CI 使用 18.3） |
+| 畫面 | Vue 3、TypeScript、Vite、CSS |
+| API 規格 | OpenAPI 3.1、Swagger UI（隨 Repo 保存） |
+| 容器 | Dockerfile（Node 建置畫面 → Go 編譯 → Alpine 執行，非 root 身分）、Docker Compose |
+| 測試 | Go testing、Node.js 內建測試、vue-tsc 型別檢查、Playwright |
+| 自動檢查 | GitHub Actions（Go 測試與建置、前端測試與建置、工程規範） |
+
+### 設計重點
+
+| 要解決的問題 | 做法 | 相關檔案 |
+| --- | --- | --- |
+| 網路不穩時重複送出，庫存被算兩次 | 建單與點收都帶 Idempotency-Key（冪等鍵，同一筆操作的識別碼）；同一人用同鍵送相同內容就回傳原結果，內容不同就拒絕 | `backend/actions/receipts.go`、`backend/actions/receipt_orders.go` |
+| 兩個人同時點收，互相覆蓋 | 庫存更新與入庫紀錄放在同一個交易（全部成功或全部取消）；用 `FOR UPDATE` 鎖住商品與單據 | `backend/actions/receipts.go`、`backend/actions/receipt_orders.go` |
+| 照單入帳會讓帳面和現場不同 | 分開記錄預計量、實收量、儲位與品況；品項損壞不增加庫存 | `backend/actions/receipt_orders.go` |
+| 送出後結果不明，使用者不知道能不能重送 | 送出前把內容依操作者存在 sessionStorage（分頁暫存空間），結果不明時保留原內容供重試 | `frontend/src/workspace.ts`、`frontend/src/views/CreateOrderView.vue`、`frontend/src/views/ReceivingView.vue` |
+| 只靠隱藏按鈕擋不住沒有權限的人 | 建單與點收在後端檢查是否為 operator | `backend/actions/receipts.go`、`backend/actions/receipt_orders.go` |
+| API 文件和實際程式不一致 | 測試雙向比對 OpenAPI 規格與正式路由的路徑與方法 | `docs/api/openapi.json`、`backend/tests/feature/openapi_contract_test.go` |
+| 示範帳號被誤建到正式資料庫 | 密碼只從環境變數讀取；正式環境、非本機且名稱不像示範／測試的資料庫一律拒絕 | `backend/commands/inventory_accounts.go` |
+| 手機上建單按了沒反應 | 小螢幕把品項表格改成上下排列，不再需要橫向捲動 | `frontend/src/views/CreateOrderView.vue` |
+
+---
+
+## 五、驗證與測試
+
+| 指令（執行位置） | 檢查什麼 |
+| --- | --- |
+| `npm test --prefix frontend`（根目錄） | 前端資料規則與埠號設定 |
+| `npm run typecheck --prefix frontend`（根目錄） | 前端 TypeScript 型別 |
+| `npm run build --prefix frontend`（根目錄） | 前端能否成功建置（含型別檢查） |
+| `go vet ./...`（`backend`） | Go 程式常見錯誤（靜態檢查） |
+| `go test ./tests/feature -run 'OpenAPI\|Contract' -v`（`backend`） | 只核對 API 規格與路由，不需要資料庫 |
+| `go test ./...`（`backend`） | 全部後端測試，需要資料庫（見下方） |
+| `node scripts/check-standard.mjs`（根目錄） | 共用工程規範引用是否為正確版本 |
+| `node workspace-packages/engineering-standard/scripts/check.mjs`（根目錄） | 共用工程規範內容與格式 |
+
+### 需要資料庫的後端測試
+
+`go test ./...` 需要一個可以連線、而且已經建好資料表的**專用測試資料庫**。
+請用 `DATABASE_URL` 指向它；**不要指向正式或需要保留的資料**，測試會寫入資料。
+
+### 瀏覽器端對端測試（E2E）
+
+E2E 是用真的瀏覽器從登入走到點收的完整測試，在 `frontend` 資料夾執行 `npm run e2e`。
+前置條件：
+
+- 已建置前端，並備好 Playwright 瀏覽器與 Go 套件；腳本不會自己下載。
+- `DATABASE_URL` 必須是本機的獨立驗收資料庫，名稱以 `_erp_s003` 或 `_e2e` 結尾，否則腳本會拒絕執行。腳本會建立資料表並新增驗收資料。
+- 先關閉占用 `APP_PORT` 的服務。
+- 想用電腦上已安裝的 Chrome，可以執行 `ERP_E2E_BROWSER_CHANNEL=chrome npm run e2e`。
+
+以上是重跑方式；各次實際結果記錄在 [docs/progress.md](docs/progress.md) 與 [docs/ai/](docs/ai/)。
+
+---
+
+## 六、開發方式與詳細紀錄
+
+本專案由 AI Agent 協作開發，每次修改都經過本人檢查程式與測試結果後才合併。
+
+- 各階段的操作與驗收細節，以及前一版 README：[開發操作紀錄](docs/development-log.md)
+- 每項任務的交接紀錄：[docs/ai/](docs/ai/)
+- 容器設定與驗證：[Docker 正式設定](docs/deployment/docker.md)

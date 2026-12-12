@@ -86,3 +86,7 @@ ERP-S005 提交補充：git add 因 worktree index.lock 在沙箱外而遭拒，
 新增 `inventory:seed-accounts`，由 FLOWERP_DEMO_PASSWORD 建立／更新入庫員與檢視者；單一交易恢復角色與密碼，production 拒絕並檢查實際寫入資料庫。防護單元測試、缺漏密碼與正式環境拒絕測試通過；真實 PostgreSQL 重跑測試因沙箱連線遭拒未通過，沙箱外核准請求亦遭工具拒絕。README 已補本機用法；未提交、發布或人工驗收。Portal 可寫範圍外的全域索引待派工者同步，詳見 [任務紀錄](ai/ERP-S009.md)。
 
 沙箱外補驗（2026-12-09）：`go test ./...` 通過；以本機 PostgreSQL 實跑，缺密碼拒絕、重跑冪等、production 拒絕、建立後登入回 200。已提交 80f88e4。
+
+## ERP-S010 README 新手友善版（2026-12-11）
+
+README 改為「使用說明（新手友善版）」，涵蓋尚未進 develop 的 ERP-S007 容器、ERP-S008 手機建單與 ERP-S009 示範帳號；以框架與專案原始碼查證成功訊息、8120 埠號、路由與權限，保留「為什麼做這個」與兩張截圖；ERP-S006 版 README 保留於開發紀錄。前端 11 通過、建置、go vet、契約測試、以專用驗收庫執行的 go test ./...、兩項規範檢查與 git diff --check 通過；暫時埠 8192 實際啟動確認成功訊息後關閉。未修改程式，未 commit 或推送。詳見 [ERP-S010](ai/ERP-S010.md)。
