@@ -18,3 +18,7 @@ ERP-S003：整理最小入庫需求與十項驗收案例，尚未實作或人工
 ## ERP-S005（待審，未發布）
 
 本機後端、Vite 代理與開發入口、E2E／Playwright 改由 APP_PORT 衍生；保留 production 正式 APP_URL 與官方 serve 參數。
+
+## ERP-S021（待審，未發布）
+
+Go 伺服器新增 `/inventory/products/{photo}` 路由，建置後的商品目錄可顯示 ERP-S018 的 22 張商品照片；只接受小寫檔名的 WebP，不提供目錄列表，路徑跳脫一律 404。示範站需人工部署後才生效。
