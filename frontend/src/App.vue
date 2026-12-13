@@ -16,7 +16,13 @@ const search=ref('');
 const demo=ref<DemoInfo|null>(null);
 const recovery=ref<'order'|'receive'|null>(null);
 const theme=ref(localStorage.getItem('flowerp.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
-const nav=[{path:'/dashboard',title:'儀表板',icon:'▦'},{path:'/inventory',title:'庫存',icon:'▤'},{path:'/receipts',title:'入庫單',icon:'▧'},{path:'/receiving',title:'點收入庫',icon:'⌗'},{path:'/products',title:'商品',icon:'◇'}];
+const nav = [
+  { path: '/dashboard', title: '儀表板', icon: 'M4 19V5m0 14h16M8 15v-3m4 3V7m4 8V9' },
+  { path: '/inventory', title: '庫存', icon: 'M4 3v18M20 3v18M4 12h16M4 20h16M7 6h4v6H7zm6 9h4v5h-4z' },
+  { path: '/receipts', title: '入庫單', icon: 'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6' },
+  { path: '/receiving', title: '點收入庫', icon: 'M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4m4-4 3 3 5-6' },
+  { path: '/products', title: '商品', icon: 'M3 4h8l10 10-7 7L4 11zM8 8h.01' },
+];
 const page=computed(()=>route.value.split('?')[0]??'/dashboard');
 const knownPage=computed(()=>['/','/login',...nav.map(n=>n.path),'/receipts/new'].includes(page.value)||/^\/receipts\/[1-9]\d*$/.test(page.value)||/^\/receiving\/[^/]+$/.test(page.value));
 watch(()=>w.session,session=>{if(!session&&knownPage.value){history.replaceState(null,'',location.pathname+'#/login');route.value='/login'}else if(route.value==='/login'||!location.hash){history.replaceState(null,'',location.pathname+'#/dashboard');route.value='/dashboard'}},{immediate:true});
@@ -53,7 +59,7 @@ onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeE
   <aside id="navigation" ref="drawer" class="sidebar" :class="{open:menu}" :aria-label="menu?'主要導覽抽屜':'主要導覽'">
    <button class="drawer-close" aria-label="關閉導覽選單" @click="closeMenu">關閉 ×</button>
    <a class="brand" href="#/dashboard"><span class="brand-symbol">F</span><span class="brand-text">FlowERP</span></a>
-   <nav><a v-for="n in nav" :key="n.path" :href="'#'+n.path" :aria-label="n.title" :aria-current="page.startsWith(n.path)?'page':undefined"><span aria-hidden="true">{{n.icon}}</span><span class="nav-label">{{n.title}}</span></a><span v-for="n in ['供應商','報表']" :key="n" class="nav-disabled" aria-disabled="true">{{n}}<small>規劃中</small></span></nav>
+   <nav><a v-for="n in nav" :key="n.path" :href="'#'+n.path" :aria-label="n.title" :aria-current="page.startsWith(n.path)?'page':undefined"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path :d="n.icon" /></svg><span class="nav-label">{{n.title}}</span></a><span v-for="n in ['供應商','報表']" :key="n" class="nav-disabled" aria-disabled="true">{{n}}<small>規劃中</small></span></nav>
    <div class="sidebar-foot"><p>庫存與到貨作業</p><small>每筆數量，以實際點收為準。</small></div>
   </aside>
   <div class="content">
