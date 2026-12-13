@@ -206,6 +206,11 @@ small,.small {
   text-decoration:none;
   color:var(--ac-muted);
 }
+.sidebar .nav-icon {
+  inline-size: 20px;
+  block-size: 20px;
+  flex: none;
+}
 .sidebar a[aria-current],.sidebar nav a:hover {
   color:var(--ac-brand);
   background:var(--ac-brand-soft);

@@ -1,5 +1,5 @@
 :root {
-  --ac-brand:#0F766E;
+  --ac-brand:#304B67;
   --ac-brand-text:#FFFFFF;
   --ac-bg:#FFFFFF;
   --ac-surface:#F6F7F9;
@@ -50,10 +50,10 @@
   --ac-illustration-dark:#0B4E49;
 }
 :root[data-theme=dark] {
-  --ac-brand:#2DD4BF;
+  --ac-brand:#9BC5EF;
   --ac-brand-text:#121418;
-  --ac-bg:#121418;
-  --ac-surface:#1C1F24;
+  --ac-bg:#131A23;
+  --ac-surface:#1C2835;
   --ac-border:#343A42;
   --ac-border-strong:#6B737D;
   --ac-text:#E8EAED;
@@ -65,10 +65,10 @@
 }
 @media(prefers-color-scheme:dark) {
   :root:not([data-theme=light]) {
-    --ac-brand:#2DD4BF;
+    --ac-brand:#9BC5EF;
     --ac-brand-text:#121418;
-    --ac-bg:#121418;
-    --ac-surface:#1C1F24;
+    --ac-bg:#131A23;
+    --ac-surface:#1C2835;
     --ac-border:#343A42;
     --ac-border-strong:#6B737D;
     --ac-text:#E8EAED;
