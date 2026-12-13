@@ -116,3 +116,7 @@ README 改為「使用說明（新手友善版）」，涵蓋尚未進 develop �
 ## ERP-S019 README 與頁尾說明同步目前狀態（2026-12-13）
 
 README 改寫過時的部署狀態：合併到 develop／main 後自動建置映像推到 GHCR，示範站部署由本人手動觸發；「私人作品」改為「個人作品」，新增商品照片授權連結，並註明截圖早於 ERP-S017 介面改版。畫面頁尾移除「尚未部署，待人工驗收」，改為虛構示範資料說明。前端測試與建置通過；截圖未重拍，E2E 未執行。詳見 [ERP-S019](ai/ERP-S019.md)。
+
+## ERP-S021 Go 伺服器提供商品照片（2026-12-13）
+
+建置後由 Go 伺服器提供畫面時，`/inventory/products/*.webp` 沒有路由而一律 404，商品目錄全部退回插圖（只有 Vite 開發伺服器看得到照片）。新增 `GET /inventory/products/{photo}`：只接受小寫檔名的 WebP、只讀 `frontend/dist/products` 單一檔案、不提供目錄列表，回 `image/webp` 與一天快取。前端 `npm test` 16 項通過、typecheck 與 build 通過；`go vet` 通過，`go test ./...` 在獨立 PostgreSQL 18.3 容器通過（頂層 49 項、子測試 53 項，`TestReceiptConcurrentConnections` 因未設 `ERP_CONCURRENCY_DATABASE_URL` 跳過），含新增 2 項照片測試；兩項工程規範檢查與 `git diff --check` 通過。本機以建置模式（8127 埠、示範資料）用瀏覽器確認商品目錄顯示照片，照片回 200 `image/webp`、目錄與路徑跳脫回 404。本機 `docker build` 成功，映像內 `/app/frontend/dist/products` 有 22 張照片（測試映像已刪除）。示範站需本人合併並部署後才顯示照片。詳見 [ERP-S021](ai/ERP-S021.md)。
