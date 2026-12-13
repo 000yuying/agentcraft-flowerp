@@ -124,3 +124,7 @@ README 改寫過時的部署狀態：合併到 develop／main 後自動建置映
 ## ERP-S021 Go 伺服器提供商品照片（2026-12-13）
 
 建置後由 Go 伺服器提供畫面時，`/inventory/products/*.webp` 沒有路由而一律 404，商品目錄全部退回插圖（只有 Vite 開發伺服器看得到照片）。新增 `GET /inventory/products/{photo}`：只接受小寫檔名的 WebP、只讀 `frontend/dist/products` 單一檔案、不提供目錄列表，回 `image/webp` 與一天快取。前端 `npm test` 16 項通過、typecheck 與 build 通過；`go vet` 通過，`go test ./...` 在獨立 PostgreSQL 18.3 容器通過（頂層 49 項、子測試 53 項，`TestReceiptConcurrentConnections` 因未設 `ERP_CONCURRENCY_DATABASE_URL` 跳過），含新增 2 項照片測試；兩項工程規範檢查與 `git diff --check` 通過。本機以建置模式（8127 埠、示範資料）用瀏覽器確認商品目錄顯示照片，照片回 200 `image/webp`、目錄與路徑跳脫回 404。本機 `docker build` 成功，映像內 `/app/frontend/dist/products` 有 22 張照片（測試映像已刪除）。示範站需本人合併並部署後才顯示照片。詳見 [ERP-S021](ai/ERP-S021.md)。
+
+## ERP-S022 前端改版（2026-12-13）
+
+依核准畫板改為工安黃 × 碳黑配色與新 Logo，導覽改 80px 碳黑窄欄；點收頁改為表頭與各列共用欄寬的單一表格，加上篩選、步進器、摘要面板與防呆（差異必選原因、超收 10% 提示、確認前摘要、防重複送出、已入庫唯讀）。API 契約與原內容重試不變。前端 typecheck、22 項單元測試、build、兩項工程規範檢查通過；以模擬 API 截圖量測四種寬度淺深色版面。E2E 已更新未執行，人工驗收待辦。詳見 [ERP-S022](ai/ERP-S022.md)。
