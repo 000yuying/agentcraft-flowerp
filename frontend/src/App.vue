@@ -82,7 +82,7 @@ onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeE
     <ReceivingView v-else-if="page.startsWith('/receiving')" :key="page" :number="decodeURIComponent(page.split('/')[2]??'')"/>
     <div v-else class="card empty">找不到此頁面。<a href="#/dashboard">返回儀表板</a></div>
    </main>
-   <footer class="footer"><details><summary>關於此示範</summary><p>資料由本機合成示範資料建立，非真實交易。任務 ERP-S004；尚未部署，待人工驗收。儲位只記錄入庫位置，尚未提供分儲位庫存與容量管理。</p></details></footer>
+   <footer class="footer"><details><summary>關於此示範</summary><p>所有商品、供應商與單據皆為虛構的示範資料，非真實交易。儲位只記錄入庫位置，尚未提供分儲位庫存與容量管理。</p></details></footer>
   </div>
  </div>
 </template>
