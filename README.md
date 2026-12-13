@@ -254,13 +254,15 @@ Docker 是把程式連同執行環境打包成「容器」的工具，方便搬�
 
 ## 三、目前狀態與限制
 
-- 目前是私人作品，聚焦入庫流程，不是完整的 ERP。
+- 目前是個人作品，聚焦入庫流程，不是完整的 ERP。
 - 已部署公開示範站：經 Cloudflare Tunnel 對外、資料每小時重置、登入頁公開入庫員與檢視者兩組示範帳號（部署步驟見 Infrastructure Repo 的部署手冊）。沒有正式營運環境。
 - 儲位只記在點收紀錄上；還沒有「每個儲位各有多少庫存」、儲位容量或儲位格管理。
 - 數量只能是整數；點收確認後不能修改原單，也還不能分批點收。
 - 掃描只支援會輸入文字的掃描槍，還不能用手機相機掃條碼。
 - 選單中的「供應商」「報表」還在規劃中，目前點不開。
-- 示範站使用共用 PostgreSQL 與 HTTPS（由 Cloudflare 處理）；映像目前在本機建置後手動送到主機，自動建置與部署（CI/CD）尚未完成。
+- 示範站使用共用 PostgreSQL 與 HTTPS（由 Cloudflare 處理）。合併到 develop 或 main 後，GitHub Actions 會自動建置容器映像並推到 GHCR（GitHub 的容器映像倉庫）；部署到示範站則由本人在 Actions 手動觸發（部署目標選 `dev`），不會自動部署。設定見 [`release.yml`](.github/workflows/release.yml)。
+- 商品目錄使用 22 張有授權的 Unsplash 商品照片，沒有合適照片的商品沿用插圖；來源與授權見[商品照片授權紀錄](docs/photo-credits.md)。
+- 上方兩張截圖拍攝於介面改版（ERP-S017）與商品照片（ERP-S018）之前，顏色與版面和目前畫面略有不同。
 - 最新進度見 [docs/progress.md](docs/progress.md)。
 
 ---
@@ -277,7 +279,7 @@ Docker 是把程式連同執行環境打包成「容器」的工具，方便搬�
 | API 規格 | OpenAPI 3.1、Swagger UI（隨 Repo 保存） |
 | 容器 | Dockerfile（Node 建置畫面 → Go 編譯 → Alpine 執行，非 root 身分）、Docker Compose |
 | 測試 | Go testing、Node.js 內建測試、vue-tsc 型別檢查、Playwright |
-| 自動檢查 | GitHub Actions（Go 測試與建置、前端測試與建置、工程規範） |
+| 自動檢查與建置 | GitHub Actions（Go 測試與建置、前端測試與建置、工程規範；合併後建置映像推到 GHCR，示範站部署由人工手動觸發） |
 
 ### 設計重點
 
