@@ -9,7 +9,30 @@ const rules:[string,string][]=[
  ['酒精','spray-bottle'],['洗手乳','hand-soap'],['垃圾袋','trash-bag'],['擦手紙','paper-towel'],['海綿','sponge'],['清潔','detergent'],['去油','detergent'],
  ['濾紙','coffee-filter'],['公道杯','glass-pitcher'],
 ];
-export const availablePhotos=new Set<string>([]);
+export const availablePhotos=new Set<string>([
+ 'tea-bag',
+ 'tea-leaves',
+ 'coffee-beans',
+ 'drip-bag',
+ 'paper-cup',
+ 'cup-lid',
+ 'paper-straw',
+ 'stirrer',
+ 'paper-bag',
+ 'cup-sleeve',
+ 'cookie',
+ 'nuts',
+ 'chocolate',
+ 'honey',
+ 'spray-bottle',
+ 'hand-soap',
+ 'detergent',
+ 'trash-bag',
+ 'paper-towel',
+ 'sponge',
+ 'coffee-filter',
+ 'glass-pitcher',
+]);
 export function photoKey(name:string):string|null{
  for(const [word,key] of rules)if(name.includes(word))return key;
  return null;
