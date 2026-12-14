@@ -968,3 +968,22 @@ input[type=checkbox] {
 @media(min-width:1024px) {
   .receive-row { padding-block:8px; }
 }
+
+/* ERP-S022：僅庫存表在手機以精簡卡片列呈現，保留桌面表格。 */
+@media (max-width: 767px) {
+ .inventory-results table { display: block; min-width: 0; white-space: normal; }
+ .inventory-results thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+ .inventory-results tbody { display: block; }
+ .inventory-results tbody tr { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: var(--ac-space-1) var(--ac-space-2); padding-block: var(--ac-space-2); border-bottom: var(--ac-border-width) solid var(--ac-border); }
+ .inventory-results tbody tr:last-child { border-bottom: 0; }
+ .inventory-results td { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ac-space-1); min-width: 0; padding: 0; border: 0; text-align: left; line-height: 1.4; overflow-wrap: anywhere; }
+ .inventory-results td::before { content: attr(data-label); color: var(--ac-muted); font-weight: 400; }
+ .inventory-results td:nth-child(2) { grid-column: 1 / -1; grid-row: 1; }
+ .inventory-results td:nth-child(2)::before { content: none; }
+ .inventory-results td:nth-child(4) { grid-column: 1; grid-row: 2; }
+ .inventory-results td:nth-child(6) { grid-column: 2; grid-row: 2; justify-content: flex-end; }
+ .inventory-results td:nth-child(1), .inventory-results td:nth-child(3), .inventory-results td:nth-child(5) { font-size: var(--ac-fs-xs); color: var(--ac-muted); }
+ .inventory-results td:nth-child(1) { grid-column: 1; grid-row: 3; }
+ .inventory-results td:nth-child(5) { grid-column: 2; grid-row: 3; justify-content: flex-end; }
+ .inventory-results td:nth-child(3) { grid-column: 1 / -1; grid-row: 4; }
+}
