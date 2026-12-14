@@ -170,6 +170,7 @@ small,.small {
   padding:var(--ac-space-8) var(--ac-space-4);
   position:sticky;
   top:0;
+  height:100vh;
   height:100dvh;
   align-self:start;
   overflow-y:auto;
@@ -946,3 +947,24 @@ input[type=checkbox] {
 .receive-confirm-dialog li{overflow-wrap:anywhere}
 .receive-confirm-dialog h2{font-size:20px;overflow-wrap:anywhere}
 .receive-confirm-dialog p,.receive-confirm-dialog ul{margin-block:18px}
+
+/* ERP-S022：隱藏列保留實際尺寸，讓各分頁共用完整表格的高度與欄寬。 */
+/* 停用捲動錨定，避免切換分頁時因列重新排序而跳動。 */
+.order-results.is-compact { position: relative; overflow-anchor: none; }
+.order-results.is-compact .is-ghost { visibility: hidden; }
+.order-results.is-compact > .empty {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+}
+@media (max-width: 767px) {
+  .order-results.is-compact .is-ghost { display: none; }
+  .order-results.is-compact > .empty { position: static; }
+}
+.receive-heading { display:flex; flex-wrap:wrap; align-items:center; column-gap:20px; }
+.receive-net.has-diff { align-items:center; font-size:13px; font-weight:700; }
+.receive-net-total { display:inline-flex; align-items:center; gap:4px; white-space:nowrap; }
+.receive-net-total strong { font:700 22px var(--ac-font-mono); }
+@media(min-width:1024px) {
+  .receive-row { padding-block:8px; }
+}
