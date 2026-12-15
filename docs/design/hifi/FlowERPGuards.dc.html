@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>FlowERP 防呆機制</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}h1,h2,h3,p{margin:0}
+button{font-family:inherit;cursor:pointer;transition:transform .1s ease}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:2px solid #6CB6FF;outline-offset:2px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; box-sizing: border-box; padding: 40px 56px; background: {{t.bg}}; color: {{t.ink}}; font-family: Inter, 'Noto Sans TC', sans-serif; display: flex; gap: 40px">
+<div style="width: 600px; display: flex; flex-direction: column; gap: 14px">
+<span style="font-size: 13px; font-weight: 600; letter-spacing: 0.08em; color: {{t.muted}}">FLOWERP · 防呆機制</span>
+<h1 style="font-size: 28px; line-height: 1.35">做錯之前先擋下來，擋下時說清楚下一步</h1>
+<p style="font-size: 15px; line-height: 1.8; color: {{t.muted}}">分三級：<b style="color: {{t.badFg}}">擋下</b>（不能繼續）、<b style="color: {{t.warnFg}}">確認</b>（要選原因或主管核可）、<b style="color: {{t.infoFg}}">提醒</b>（可直接繼續）。點左側規則看手持裝置上的畫面。</p>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<sc-for list="{{rules}}" as="r" hint-placeholder-count="8">
+<button onClick="{{r.pick}}" aria-pressed="{{r.on}}" style="padding: 10px 14px; border-radius: 10px; border: 1.5px solid {{r.border}}; background: {{r.bg}}; color: {{t.ink}}; text-align: left; display: grid; grid-template-columns: 56px 88px minmax(0, 1fr); gap: 12px; align-items: center">
+<span style="height: 24px; border-radius: 6px; background: {{r.lvBg}}; color: {{r.lvFg}}; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{r.level}}</span>
+<b style="font-size: 14px">{{r.stage}}</b>
+<span style="font-size: 14px">{{r.title}}</span>
+</button>
+</sc-for>
+</div>
+</div>
+<div style="flex: 1; display: flex; align-items: center; justify-content: center">
+<div style="width: 420px; height: 800px; border-radius: 40px; background: {{t.bg2}}; box-shadow: 0 30px 60px rgba(0,0,0,0.2), 0 0 0 10px #15181C; overflow: hidden; display: flex; flex-direction: column">
+<div style="padding: 22px; background: #15181C; color: #E8EBEE; display: flex; align-items: center; gap: 10px"><svg width="24" height="24" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6h12L16 42H4z" fill="#F2B705"/><path d="M32 6h12L34 42H22z" fill="#E8EBEE"/></svg><b style="font-size: 16px">{{cur.screen}}</b><span style="margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 13px; color: #9AA3AD">{{cur.doc}}</span></div>
+<div style="margin: 16px; padding: 16px; border-radius: 14px; background: {{t.card}}; border: 1px solid {{t.line}}; display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 12px; color: {{t.muted}}">應該是</span><b style="font-size: 18px">{{cur.expect}}</b><span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{t.muted}}">{{cur.expectMeta}}</span>
+</div>
+<div style="margin: 0 16px; padding: 20px; border-radius: 16px; background: {{cur.bg}}; border: 2px solid {{cur.fg}}; display: flex; flex-direction: column; gap: 10px">
+<span style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 18px; background: {{cur.fg}}; color: {{cur.on}}; display: flex; align-items: center; justify-content: center; font-size: 20px; font-weight: 800">{{cur.icon}}</span><b style="font-size: 19px; color: {{cur.fg}}">{{cur.head}}</b></span>
+<span style="font-size: 15px; line-height: 1.7; color: {{t.ink}}">{{cur.body}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 13px; color: {{t.muted}}">{{cur.got}}</span>
+</div>
+<div style="padding: 14px 16px 0; font-size: 13px; color: {{t.muted}}">裝置會同時{{cur.feedback}}</div>
+<div style="margin-top: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{cur.actions}}" as="a" hint-placeholder-count="2"><span style="height: 54px; border-radius: 14px; background: {{a.bg}}; color: {{a.fg}}; border: 1px solid {{a.border}}; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center">{{a.label}}</span></sc-for>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"mode":{"editor":"enum","options":["light","dark"],"default":"light"},"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+constructor(props) { super(props); this.state = { r: 0 }; }
+renderVals() {
+const dark = (this.props.mode ?? 'light') === 'dark';
+const t = dark ? {
+bg: '#0F1215', bg2: '#0F1215', card: '#171B20', ink: '#E8EBEE', muted: '#9AA3AD', line: 'rgba(255,255,255,0.07)', sel: '#22201A',
+badBg: '#3A1E1E', badFg: '#FF7B72', warnBg: '#2E2606', warnFg: '#FFD34D', infoBg: '#16283B', infoFg: '#6CB6FF', onDark: '#15181C'
+} : {
+bg: '#EBEDEF', bg2: '#F4F5F6', card: '#FFFFFF', ink: '#111418', muted: '#555E68', line: '#E3E6E9', sel: '#FFFBEB',
+badBg: '#FBE7E7', badFg: '#C42B2B', warnBg: '#FFF8DB', warnFg: '#7A5600', infoBg: '#E4EEF8', infoFg: '#1F6AB0', onDark: '#FFFFFF'
+};
+const L = { 擋下: [t.badBg, t.badFg, '✕', '震動兩下並發出錯誤音'], 確認: [t.warnBg, t.warnFg, '!', '震動一下'], 提醒: [t.infoBg, t.infoFg, 'i', '顯示提示，不發聲'] };
+const R = [
+['擋下', '揀貨', '掃到不同品項', '揀貨 PK-1203', 'PK-1203', '紙杯 12oz 50 入', 'CUP-012 · 儲位 A3-01 · 取 3', '這不是要揀的品項', '你掃的是「紙杯 16oz」，和揀貨單不同，不能加入。請放回原位，改拿 12oz。', '掃到：CUP-016', [['重新掃描', 'y'], ['回報缺貨', 'o']]],
+['擋下', '上架', '儲位不符', '上架 PA-0091', 'PA-0091', '放到 A3-01', '燕麥奶 1L × 9', '儲位不對', '燕麥奶是冷藏品，A3-01 是常溫區。請放到冷藏 C1。', '掃到儲位：A3-01', [['掃描正確儲位', 'y'], ['回報儲位已滿', 'o']]],
+['確認', '收貨', '實收超過預計 10% 以上', '點收 PO-0418', 'PO-0418', '濾掛 綜合 10 入', '預計 60 · 已收 60', '超收 12 件（20%）', '超過預計 10% 需要選原因；超過 30% 需要主管核可。多出的會先放待處理區。', '輸入實收：72', [['選擇原因：供應商多送', 'y'], ['改回 60', 'o']]],
+['確認', '揀貨', '有更早到期的批次', '揀貨 PK-1205', 'PK-1205', '鮮奶 936ml × 2', '先到期先出貨', '還有更早到期的批次', '你掃的批次 12/24 到期，同儲位還有 12/19 到期的 4 瓶，請先揀那一批。', '掃到批次：L-1224', [['改揀 12/19 批次', 'y'], ['仍用此批（需填原因）', 'o']]],
+['擋下', '收貨', '同一張進貨單重複點收', '點收 PO-0412', 'PO-0412', 'PO-0412 已在 11:02 入庫', '收貨員 張予晨', '這張單已經入庫', '同一張進貨單不能入庫兩次。若真的有補貨，請請供應商另開補貨單。', '掃到單號：PO-0412', [['查看入庫紀錄', 'y'], ['返回', 'o']]],
+['提醒', '收貨', '單位不同（箱與個）', '點收 PO-0419', 'PO-0419', '杯蓋 平蓋 100 入 × 3 箱', '1 箱 = 20 包', '單位換算', '進貨單以「箱」計，庫存以「包」計。你輸入的 3 會記為 3 箱 = 60 包。', '輸入：3（箱）', [['確認 60 包', 'y'], ['改成以包輸入', 'o']]],
+['確認', '出貨', '包裹重量和品項不符', '包裝 SO-2290', 'SO-2290', '預估 1.2 kg', '堅果 ×2、紙杯 ×1', '重量差太多', '秤到 0.7 kg，比預估少 40%，可能漏放。請再核對一次品項。', '秤重：0.7 kg', [['重新核對品項', 'y'], ['主管覆核後出貨', 'o']]],
+['提醒', '全部', '離開前有未儲存的數量', '點收 PO-0418', 'PO-0418', '還有 2 項未確認', '已輸入的數量會暫存在這台裝置', '尚未送出', '你輸入的數量會暫存 24 小時，回來可以繼續。確定要離開嗎？', '未送出：2 項', [['繼續點收', 'y'], ['先離開', 'o']]]
+];
+const cur = R[this.state.r];
+const lv = L[cur[0]];
+return {
+t,
+rules: R.map((r, i) => { const on = i === this.state.r, l = L[r[0]]; return { level: r[0], stage: r[1], title: r[2], lvBg: l[0], lvFg: l[1], on: on ? 'true' : 'false', border: on ? '#F2B705' : t.line, bg: on ? t.sel : t.card, pick: () => this.setState({ r: i }) }; }),
+cur: { screen: cur[3], doc: cur[4], expect: cur[5], expectMeta: cur[6], head: cur[7], body: cur[8], got: cur[9], bg: lv[0], fg: lv[1], icon: lv[2], on: t.onDark, feedback: lv[3],
+actions: cur[10].map(([label, k]) => ({ label, bg: k === 'y' ? '#F2B705' : 'transparent', fg: k === 'y' ? '#15181C' : t.ink, border: k === 'y' ? '#F2B705' : t.line })) }
+};
+}
+}
+</script>
+</body>
+</html>

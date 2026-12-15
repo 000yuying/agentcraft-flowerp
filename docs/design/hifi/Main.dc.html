@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<title>掃描結果與規則調整</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+h1,h2,h3,p{margin:0}
+</style>
+</helmet>
+<div style="width: 1440px; height: 1240px; box-sizing: border-box; padding: 64px 72px; background: #F7F6F3; color: #1C1E22; font-family: 'Noto Sans TC', sans-serif; display: flex; flex-direction: column; gap: 44px">
+<header style="display: flex; justify-content: space-between; align-items: flex-end; gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<p style="font-size: 14px; font-weight: 700; letter-spacing: 0.08em; color: #5A5F68">設計掃描 · 2026-12-13</p>
+<h1 style="font-size: 44px; line-height: 1.2; font-weight: 700">五個產品質感提升提案</h1>
+<p style="font-size: 17px; line-height: 1.7; color: #474C55; max-width: 760px">依 Portal 現有作品截圖掃描。前提：拿掉「看得出是同一個工作室做的」，只統一基準值名稱與品質底線，外觀由各產品依使用者自己決定。</p>
+</div>
+<div style="display: flex; gap: 8px; flex-shrink: 0">
+<span style="width: 40px; height: 40px; border-radius: 10px; background: #2E3A8C"></span>
+<span style="width: 40px; height: 40px; border-radius: 10px; background: #F2B705"></span>
+<span style="width: 40px; height: 40px; border-radius: 10px; background: #FF7A2F"></span>
+<span style="width: 40px; height: 40px; border-radius: 10px; background: #B4472E"></span>
+<span style="width: 40px; height: 40px; border-radius: 10px; background: #5EEAD4"></span>
+</div>
+</header>
+
+<section style="display: flex; flex-direction: column; gap: 20px">
+<h2 style="font-size: 24px; font-weight: 700">共同問題</h2>
+<div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 40px">
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 2px solid #1C1E22">
+<h3 style="font-size: 17px; font-weight: 700">1　五個產品同一副骨架</h3>
+<p style="font-size: 15px; line-height: 1.7; color: #474C55">左側欄＋頂列＋四張數字卡＋表格，換掉 Logo 幾乎分不出是哪個產品，像同一套後台範本。</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 2px solid #1C1E22">
+<h3 style="font-size: 17px; font-weight: 700">2　層級靠框線，不靠大小</h3>
+<p style="font-size: 15px; line-height: 1.7; color: #474C55">灰底、白卡、細框一層包一層。重要的東西沒有比較大、比較深，只是被框起來。</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 2px solid #1C1E22">
+<h3 style="font-size: 17px; font-weight: 700">3　該注意的數字沒被突顯</h3>
+<p style="font-size: 15px; line-height: 1.7; color: #474C55">ShiftFlow 的「人力不足的班 0」和「員工數 12」一樣大；FlowERP 的「低庫存 7 項」也一樣。</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 2px solid #1C1E22">
+<h3 style="font-size: 17px; font-weight: 700">4　品牌色沒有存在感</h3>
+<p style="font-size: 15px; line-height: 1.7; color: #474C55">ShiftFlow、FlowERP 的主按鈕都是深藍灰，被中性色吃掉，產品個性出不來。</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 2px solid #1C1E22">
+<h3 style="font-size: 17px; font-weight: 700">5　次要按鈕太重</h3>
+<p style="font-size: 15px; line-height: 1.7; color: #474C55">PocketPOS 分類、MiniMarket 每張卡的「加入購物車」都是粗外框大方塊，重複出現，畫面很吵。</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 2px solid #1C1E22">
+<h3 style="font-size: 17px; font-weight: 700">6　設計文件和畫面對不上</h3>
+<p style="font-size: 15px; line-height: 1.7; color: #474C55">MiniMarket 的 brand.md 寫主色藍綠 #0A6E8F，畫面卻是赭紅；ShiftFlow 寫 #2541D6，畫面偏深藍灰。</p>
+</div>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="font-size: 24px; font-weight: 700">各產品現況與新方向</h2>
+<div style="display: grid; grid-template-columns: 170px minmax(0, 1.3fr) minmax(0, 1fr); font-size: 15px; line-height: 1.6">
+<div style="padding: 10px 0; font-weight: 700; color: #5A5F68; border-bottom: 1px solid #C9CBD0">產品</div>
+<div style="padding: 10px 24px 10px 0; font-weight: 700; color: #5A5F68; border-bottom: 1px solid #C9CBD0">現況最大問題</div>
+<div style="padding: 10px 0; font-weight: 700; color: #5A5F68; border-bottom: 1px solid #C9CBD0">新方向（下方各有一張示意）</div>
+<div style="padding: 12px 0; font-weight: 700; border-bottom: 1px solid #E2E3E6">ShiftFlow</div>
+<div style="padding: 12px 24px 12px 0; color: #474C55; border-bottom: 1px solid #E2E3E6">週表看不出每天需要幾人、排了幾人；首頁截圖沒有缺人的班次。</div>
+<div style="padding: 12px 0; border-bottom: 1px solid #E2E3E6"><b>店長的排班白板</b>：紙感底、每天標出覆蓋率，缺人格直接補人。</div>
+<div style="padding: 12px 0; font-weight: 700; border-bottom: 1px solid #E2E3E6">FlowERP</div>
+<div style="padding: 12px 24px 12px 0; color: #474C55; border-bottom: 1px solid #E2E3E6">首頁是儀表板，不是作品主打的點收；長條圖全灰。</div>
+<div style="padding: 12px 0; border-bottom: 1px solid #E2E3E6"><b>倉庫作業台</b>：高對比、大數字、等寬字，差異用工安黃標出。</div>
+<div style="padding: 12px 0; font-weight: 700; border-bottom: 1px solid #E2E3E6">PocketPOS</div>
+<div style="padding: 12px 24px 12px 0; color: #474C55; border-bottom: 1px solid #E2E3E6">結構最完整，但照片太搶；離線才是賣點，連線狀態卻最小。</div>
+<div style="padding: 12px 0; border-bottom: 1px solid #E2E3E6"><b>深色收銀機</b>：深色底、大按鍵、離線狀態放大，橘色只給「收款」。</div>
+<div style="padding: 12px 0; font-weight: 700; border-bottom: 1px solid #E2E3E6">MiniMarket</div>
+<div style="padding: 12px 24px 12px 0; color: #474C55; border-bottom: 1px solid #E2E3E6">暖色調已有個性；24 張卡各一顆外框按鈕，重複又吵。</div>
+<div style="padding: 12px 0; border-bottom: 1px solid #E2E3E6"><b>巷口雜貨鋪</b>：米白底、明體標題、照片放大，加入購物車改成小圓鈕。</div>
+<div style="padding: 12px 0; font-weight: 700; border-bottom: 1px solid #E2E3E6">Security Lab</div>
+<div style="padding: 12px 24px 12px 0; color: #474C55; border-bottom: 1px solid #E2E3E6">首頁是課程列表，看不到最有特色的互動圖解；卡片資訊太密。</div>
+<div style="padding: 12px 0; border-bottom: 1px solid #E2E3E6"><b>實驗筆記本</b>：深色方格底、等寬字，首頁直接放可播放的 TLS 交握。</div>
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 40px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="font-size: 20px; font-weight: 700">規範保留（統一）</h2>
+<p style="font-size: 15px; line-height: 1.8; color: #474C55">基準值名稱（bg、surface、text、brand、success…）· 元件不寫死色碼與間距 · 狀態色意義與「顏色＋圖示或文字」· 對比度、焦點框、最小字級、44px 觸控 · 每個產品都要有淺色與深色兩套，跟隨系統並可手動切換 · 載入／空資料／錯誤／停用都要做 · PR 附三種寬度截圖</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="font-size: 20px; font-weight: 700">改由各產品決定（數值）</h2>
+<p style="font-size: 15px; line-height: 1.8; color: #474C55">中性色調（暖、冷、深色主題）· 字體 · 圓角、陰影、間距密度、動態 · 元件造型 · 品牌色使用範圍。Portal 維持 --ac-*，當作作品集統一的外框。</p>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1240}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
