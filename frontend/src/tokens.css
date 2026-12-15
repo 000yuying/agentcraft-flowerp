@@ -1,4 +1,15 @@
-:root {
+:root,.ac-theme[data-theme=light] {
+
+  --ac-bg-secondary:#F4F5F6;
+  --ac-selected:#FFFBEB;
+  --ac-info-bg:#E4EEF8;
+  --ac-danger-bg:#FBE7E7;
+  --ac-track:#E3E6E9;
+  --ac-scrim:rgba(17,20,24,.45);
+  --ac-nav-person-bg:#1E2228;
+  --ac-dialog-shadow:0 24px 60px rgba(0,0,0,.35);
+  --ac-radius-pill:22px;
+  --ac-sidebar-wide:220px;
   --ac-radius-card:10px;
   --ac-font-mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --ac-chart-bar-active:#7A5600;
@@ -12,27 +23,41 @@
   --ac-table-head:#F6F7F8;
   --ac-logo-stroke:#16191D;
   --ac-nav-focus:#6CB6FF;
-  --ac-nav-active-text:#FFFFFF;
+  --ac-nav-active-text:#E8EBEE;
   --ac-nav-active-bg:#262B32;
-  --ac-nav-text:#9AA3AD;
+  --ac-nav-text:#A9B1BA;
   --ac-nav-bg:#15181C;
   --ac-link:#1F6AB0;
   --ac-brand-ink:#7A5600;
   --ac-brand:#F2B705;
-  --ac-brand-text:#16191D;
+  --ac-brand-text:#15181C;
   --ac-bg:#FFFFFF;
   --ac-surface:#EBEDEF;
   --ac-border:#E3E6E9;
-  --ac-border-strong:#8A939D;
+  --ac-border-strong:#C4CAD1;
   --ac-text:#111418;
   --ac-muted:#555E68;
   --ac-success:#1B7A4B;
-  --ac-warning:#8A5A00;
+  --ac-warning:#7A5600;
   --ac-danger:#C42B2B;
   --ac-info:#1F6AB0;
   --ac-focus:#1F6AB0;
   --ac-font:"Inter","Taipei Sans TC","Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
   --ac-fs-xs:12px;
+  --ac-fs-13:13px;
+  --ac-fs-15:15px;
+  --ac-fs-18:18px;
+  --ac-fs-22:22px;
+  --ac-fs-26:26px;
+  --ac-fs-28:28px;
+  --ac-line-height:1.6;
+  --ac-line-height-relaxed:1.7;
+  --ac-weight-semibold:600;
+  --ac-weight-bold:700;
+  --ac-weight-heavy:800;
+  --ac-radius-5:5px;
+  --ac-radius-6:6px;
+  --ac-radius-36:36px;
   --ac-fs-sm:14px;
   --ac-fs-md:16px;
   --ac-fs-lg:20px;
@@ -68,17 +93,24 @@
   --ac-illustration-paper:#FFFFFF;
   --ac-illustration-dark:#2A2F36;
 }
-:root[data-theme=dark] {
+:root[data-theme=dark],.ac-theme[data-theme=dark] {
+  --ac-bg-secondary:#0F1215;
+  --ac-selected:#22201A;
+  --ac-info-bg:#16283B;
+  --ac-danger-bg:#3A1E1E;
+  --ac-track:#252B33;
+  --ac-scrim:rgba(0,0,0,.62);
+
   --ac-brand:#F2B705;
-  --ac-brand-text:#16191D;
+  --ac-brand-text:#15181C;
   --ac-bg:#171B20;
   --ac-surface:#0F1215;
-  --ac-border:#2A3038;
-  --ac-border-strong:#6B737D;
+  --ac-border:rgba(255,255,255,.07);
+  --ac-border-strong:rgba(255,255,255,.16);
   --ac-text:#E8EBEE;
   --ac-muted:#9AA3AD;
   --ac-success:#4CC38A;
-  --ac-warning:#E8AC4A;
+  --ac-warning:#FFD34D;
   --ac-danger:#FF7B72;
   --ac-info:#6CB6FF;
   --ac-focus:#6CB6FF;
@@ -86,9 +118,9 @@
   --ac-brand-ink:#F2B705;
   --ac-link:#6CB6FF;
   --ac-nav-bg:#15181C;
-  --ac-nav-text:#9AA3AD;
+  --ac-nav-text:#A9B1BA;
   --ac-nav-active-bg:#262B32;
-  --ac-nav-active-text:#FFFFFF;
+  --ac-nav-active-text:#E8EBEE;
   --ac-nav-focus:#6CB6FF;
   --ac-logo-stroke:#E8EBEE;
   --ac-table-head:#1C2127;
@@ -103,16 +135,23 @@
 }
 @media(prefers-color-scheme:dark) {
  :root:not([data-theme=light]) {
+  --ac-bg-secondary:#0F1215;
+  --ac-selected:#22201A;
+  --ac-info-bg:#16283B;
+  --ac-danger-bg:#3A1E1E;
+  --ac-track:#252B33;
+  --ac-scrim:rgba(0,0,0,.62);
+
   --ac-brand:#F2B705;
-  --ac-brand-text:#16191D;
+  --ac-brand-text:#15181C;
   --ac-bg:#171B20;
   --ac-surface:#0F1215;
-  --ac-border:#2A3038;
-  --ac-border-strong:#6B737D;
+  --ac-border:rgba(255,255,255,.07);
+  --ac-border-strong:rgba(255,255,255,.16);
   --ac-text:#E8EBEE;
   --ac-muted:#9AA3AD;
   --ac-success:#4CC38A;
-  --ac-warning:#E8AC4A;
+  --ac-warning:#FFD34D;
   --ac-danger:#FF7B72;
   --ac-info:#6CB6FF;
   --ac-focus:#6CB6FF;
@@ -120,9 +159,9 @@
   --ac-brand-ink:#F2B705;
   --ac-link:#6CB6FF;
   --ac-nav-bg:#15181C;
-  --ac-nav-text:#9AA3AD;
+  --ac-nav-text:#A9B1BA;
   --ac-nav-active-bg:#262B32;
-  --ac-nav-active-text:#FFFFFF;
+  --ac-nav-active-text:#E8EBEE;
   --ac-nav-focus:#6CB6FF;
   --ac-logo-stroke:#E8EBEE;
   --ac-table-head:#1C2127;
@@ -136,7 +175,7 @@
   --ac-chart-bar-active:#F2B705;
  }
 }
-:root {
+:root,.ac-theme {
   --ac-brand-soft:color-mix(in srgb,var(--ac-brand) 10%,var(--ac-bg));
   --ac-success-soft:color-mix(in srgb,var(--ac-success) 10%,var(--ac-bg));
   --ac-warning-soft:color-mix(in srgb,var(--ac-warning) 10%,var(--ac-bg));

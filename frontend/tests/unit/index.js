@@ -9,3 +9,4 @@ import './local-port.test.mjs';
 import './login.test.ts';
 import './product-photos.test.ts';
 import './receiving.test.ts';
+import './foundation.test.ts';
