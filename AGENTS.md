@@ -15,22 +15,6 @@ Commit 標題包含實際任務編號；新任務先登記唯一編號。人工�
 
 ## UI 元件與圖示規範
 
-依共用工程規範 docs/design/ui-components.md（0.9.0 起；本專案快照同步前以該 Repo 為準）。技術選型不代表已完成導入。
+依共用工程規範 `docs/design/ui-components.md`（0.9.0 起，快照同步前以該 Repo 為準），本節只記本專案的選擇。現況盤點與遷移順序見 `docs/design/ui-inventory.md`。
 
-FlowERP 採用的技術組合（本人決定）：
-
-| 用途 | 指定技術 |
-| --- | --- |
-| 後端 | Go |
-| 前端 | Vue 3 + TypeScript + Vite（`frontend/`） |
-| 樣式與元件 | Tailwind CSS + shadcn-vue（底層 Reka UI），主題對應 `--ac-*` |
-| 圖示 | Lucide（`@lucide/vue`） |
-| 自帶字型 | Inter、JetBrains Mono（OFL），不連外部字型服務 |
-
-過渡規則：導入前既有自刻元件與文字符號圖示列為遷移對象（見 docs/design/ui-inventory.md），新增 UI 不再擴充自刻基礎元件；不得直接搬用設計畫板 HTML。
-
-重點摘要：
-- 圖示統一使用 Lucide；禁止自繪 SVG、Emoji 或文字符號當 Icon（品牌 Logo 例外）。
-- 色彩、字級、間距、圓角與深淺色以 `--ac-*` 為唯一來源。
-- 新增套件須先確認相容性、維護、授權與大小，並經本人核准。
-- 管理後台以效率、清晰度與資訊密度為先，避免全面卡片、漸層、大圓角與重陰影。
+本專案採用：Tailwind CSS + shadcn-vue（主題對應 `--ac-*`）、Lucide（`@lucide/vue`）、自帶 Inter 與 JetBrains Mono 字型。
