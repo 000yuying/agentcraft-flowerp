@@ -144,3 +144,7 @@ ERP-S065 初驗修正（2026-12-15）：補表格卡片外框與圓角、狀態�
 ## ERP-S066 UI 元件與圖示規範及現況盤點（2026-12-15）
 
 AGENTS.md 新增精簡版「UI 元件與圖示規範」：引用共用工程規範 docs/design/ui-components.md（0.9.0 起）、列出本專案技術組合（Tailwind CSS + shadcn-vue／Reka UI、Lucide、自帶 Inter 與 JetBrains Mono、`--ac-*`）、過渡規則與重點摘要。新增 [UI 盤點](design/ui-inventory.md)，依含 ERP-S022 改版與 ERP-S065 基礎元件的現況程式逐項核對（頁面、自製元件、圖示、字型與設計變數、Tailwind 衝突、五批遷移建議）。只改文件，未改程式、依賴或快照；前端 29 項單元測試、typecheck、build 與兩項工程規範檢查通過。未做瀏覽器驗收；Portal 全域進度由派工者同步。詳見 [ERP-S066](ai/ERP-S066.md)。
+
+## ERP-S067 develop 自動部署到示範站（2026-12-15）
+
+依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。待審 PR。 詳見 [任務紀錄](ai/ERP-S067.md)。
