@@ -140,3 +140,7 @@ ERP-S022 缺陷 5／6 修正（2026-12-14）：庫存表於 767px 以下改為�
 最終前端 28 項單元測試（原 22＋新增 6）、typecheck、build、兩項工程規範檢查通過；正式產物沒有展示頁 chunk／標題。Chromium 沙箱啟動權限失敗，沙箱外申請亦未成功，**尚未畫面驗收**，44px 實際量測與 dialog 鍵盤焦點待瀏覽器補驗。元件表各項均已建立；待 Code Review 與既有頁面 token 視覺回歸。Portal 全域索引在可寫範圍外，交派工者依任務文件同步。未切換分支、commit、push、merge 或部署。
 
 ERP-S065 初驗修正（2026-12-15）：補表格卡片外框與圓角、狀態與對話框間距、側欄完整人員卡，修正輸入固定樣本作用範圍、主要按鈕 hover 與停用晶片，提示操作靠右，表格／指標改骨架。29 項前端單元測試、typecheck、build、兩項工程規範檢查通過。Chromium 啟動受限且沙箱外申請失敗，1440／390 淺深色與真實 hover／focus、鍵盤回歸尚未驗證；詳見 [初驗修正](ai/ERP-S065.md#初驗修正2026-12-15)。保留未提交內容，未切換分支、commit 或 push；Portal 索引交派工者同步。
+
+## ERP-S067 develop 自動部署到示範站（2026-12-15）
+
+依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。待審 PR。 詳見 [任務紀錄](ai/ERP-S067.md)。

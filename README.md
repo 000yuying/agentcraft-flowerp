@@ -260,7 +260,7 @@ Docker 是把程式連同執行環境打包成「容器」的工具，方便搬�
 - 數量只能是整數；點收確認後不能修改原單，也還不能分批點收。
 - 掃描只支援會輸入文字的掃描槍，還不能用手機相機掃條碼。
 - 選單中的「供應商」「報表」還在規劃中，目前點不開。
-- 示範站使用共用 PostgreSQL 與 HTTPS（由 Cloudflare 處理）。合併到 develop 或 main 後，GitHub Actions 會自動建置容器映像並推到 GHCR（GitHub 的容器映像倉庫）；部署到示範站則由本人在 Actions 手動觸發（部署目標選 `dev`），不會自動部署。設定見 [`release.yml`](.github/workflows/release.yml)。
+- 示範站使用共用 PostgreSQL 與 HTTPS（由 Cloudflare 處理）。合併到 develop 或 main 後，GitHub Actions 會自動建置容器映像並推到 GHCR（GitHub 的容器映像倉庫）；合併到 develop 後會自動部署到示範／測試站（dev）；正式站（prod）只能從 main 由本人在 Actions 手動觸發。設定見 [`release.yml`](.github/workflows/release.yml)。
 - 商品目錄使用 22 張有授權的 Unsplash 商品照片，沒有合適照片的商品沿用插圖；來源與授權見[商品照片授權紀錄](docs/photo-credits.md)。
 - 上方兩張截圖於 2026-12-13 以本機示範資料重拍（ERP-S020），反映介面改版（ERP-S017）後的淺色畫面。
 - 最新進度見 [docs/progress.md](docs/progress.md)。
@@ -279,7 +279,7 @@ Docker 是把程式連同執行環境打包成「容器」的工具，方便搬�
 | API 規格 | OpenAPI 3.1、Swagger UI（隨 Repo 保存） |
 | 容器 | Dockerfile（Node 建置畫面 → Go 編譯 → Alpine 執行，非 root 身分）、Docker Compose |
 | 測試 | Go testing、Node.js 內建測試、vue-tsc 型別檢查、Playwright |
-| 自動檢查與建置 | GitHub Actions（Go 測試與建置、前端測試與建置、工程規範；合併後建置映像推到 GHCR，示範站部署由人工手動觸發） |
+| 自動檢查與建置 | GitHub Actions（Go 測試與建置、前端測試與建置、工程規範；合併後建置映像推到 GHCR，develop 自動部署到示範站，正式站手動觸發） |
 
 ### 設計重點
 
