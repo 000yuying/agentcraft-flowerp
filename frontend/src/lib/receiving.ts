@@ -9,7 +9,7 @@ export type ReceiveReason=''|'short'|'over'|'box_damaged'|'item_damaged';
 export function initialReason(condition:string):ReceiveReason{return condition==='box_damaged'||condition==='item_damaged'?condition:''}
 export function applicableReason(reason:ReceiveReason,difference:bigint|null):ReceiveReason{return (reason==='short'&&difference!==null&&difference>0n)||(reason==='over'&&difference!==null&&difference<0n)?'':reason}
 export function reasonCondition(reason:ReceiveReason):string{return reason==='box_damaged'||reason==='item_damaged'?reason:'good'}
-export function reasonOptions(difference:bigint|null){return difference===0n?[{value:'good',label:'✓ 相符'},{value:'box_damaged',label:'外箱破損'},{value:'item_damaged',label:'品項損壞'}]:[{value:'',label:'請選擇原因'},...(difference!==null?[difference<0n?{value:'short',label:'供應商短少'}:{value:'over',label:'供應商多送'}]:[]),{value:'box_damaged',label:'外箱破損'},{value:'item_damaged',label:'品項損壞'}]}
+export function reasonOptions(difference:bigint|null){return difference===0n?[{value:'good',label:'相符'},{value:'box_damaged',label:'外箱破損'},{value:'item_damaged',label:'品項損壞'}]:[{value:'',label:'請選擇原因'},...(difference!==null?[difference<0n?{value:'short',label:'供應商短少'}:{value:'over',label:'供應商多送'}]:[]),{value:'box_damaged',label:'外箱破損'},{value:'item_damaged',label:'品項損壞'}]}
 export function missingReasonIndices(differences:(bigint|null)[],reasons:ReceiveReason[]):number[]{return differences.flatMap((d,i)=>d!==null&&d!==0n&&!reasons[i]?[i]:[])}
 export function overReceipt(quantity:unknown,expected:string):{percent:bigint|null}|null{
  const difference=quantityDifference(quantity,expected),plan=BigInt(expected);

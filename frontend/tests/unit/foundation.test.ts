@@ -12,7 +12,7 @@ async function component(name:string){
  const filename=new URL(`../../src/components/ui/${name}.vue`,import.meta.url);
  const {descriptor}=parse(await readFile(filename,'utf8'));
  const compiled=compileScript(descriptor,{id:name,inlineTemplate:true});
- const code=ts.transpileModule(compiled.content.replace("import './ui.css';",''),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from ['"]vue['"]/g,`from ${JSON.stringify(pathToFileURL(require.resolve('vue')).href)}`);
+ const code=ts.transpileModule(compiled.content.replace("import './ui.css';",''),{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}}).outputText.replace(/from ['"]@lucide\/vue['"]/g,`from ${JSON.stringify(pathToFileURL(require.resolve('@lucide/vue')).href)}`).replace(/from ['"]vue['"]/g,`from ${JSON.stringify(pathToFileURL(require.resolve('vue')).href)}`);
  return (await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'))).default;
 }
 async function render(name:string,props:Record<string,unknown>){return renderToString(createSSRApp(await component(name),props))}
@@ -65,4 +65,21 @@ test('初驗修正：人員卡完整資訊與資料載入骨架保留朗讀語�
  assert.equal((table.match(/class="ac-skeleton"/g)||[]).length,3);assert.doesNotMatch(table,/>999</);assert.match(table,/role="status"/);
  const metric=await render('UiMetric',{label:'入庫',value:'999',loading:true});
  assert.match(metric,/ac-metric-skeleton/);assert.match(metric,/role="status"/);assert.doesNotMatch(metric,/>999</);
+});
+test('圖示修正：前端沒有符號圖示或自繪圖示，Lucide 使用指定筆畫與無障礙屬性',async()=>{
+ const {readdir}=await import('node:fs/promises');
+ async function scan(url:URL){for(const entry of await readdir(url,{withFileTypes:true})){const path=new URL(entry.name+(entry.isDirectory()?'/':''),url);if(entry.isDirectory())await scan(path);else if(/\.(vue|ts|css)$/.test(entry.name)){const source=await readFile(path,'utf8');assert.doesNotMatch(source,/[▦♙✓◷▥⌂⚙▣▯☁◌▤≡⇄◉☰☾☀⚠ⓘ⊘⌕□←→↗＋]/,entry.name);if(entry.name.endsWith('.vue')&&!['BrandLogo.vue','ReceiptChart.vue'].includes(entry.name))assert.doesNotMatch(source,/<svg\b/,entry.name)}}}
+ await scan(new URL('../../src/',import.meta.url));
+ for(const tone of ['ok','warn','bad','info','mute']){const html=await render('UiBadge',{tone});assert.match(html,/<svg/);for(const attribute of ['stroke-width="1.8"','stroke="currentColor"','stroke-linecap="round"','stroke-linejoin="round"','aria-hidden="true"'])assert.ok(html.includes(attribute),attribute)}
+});
+test('本地字型：WOFF2 與授權存在，font-face 路徑、字重與 latin 範圍正確',async()=>{
+ const source=await readFile(new URL('../../src/tokens.css',import.meta.url),'utf8');
+ for(const name of ['inter','jetbrains-mono']){
+ const filename=`${name}-latin-wght-normal.woff2`;
+ const bytes=await readFile(new URL(`../../src/assets/fonts/${filename}`,import.meta.url));assert.equal(bytes.subarray(0,4).toString(),'wOF2');
+ assert.ok((await readFile(new URL(`../../src/assets/fonts/${name}-LICENSE.txt`,import.meta.url),'utf8')).includes('SIL OPEN FONT LICENSE'));
+ assert.ok(source.includes(`./assets/fonts/${filename}`));
+ }
+ assert.equal((source.match(/@font-face/g)||[]).length,2);assert.equal((source.match(/font-weight:100 900/g)||[]).length,2);assert.equal((source.match(/font-display:swap/g)||[]).length,2);assert.equal((source.match(/unicode-range:U\+0000-00FF/g)||[]).length,2);
+ assert.doesNotMatch(source,/fonts\.googleapis|fonts\.gstatic/);
 });

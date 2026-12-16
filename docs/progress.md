@@ -148,3 +148,9 @@ AGENTS.md 新增精簡版「UI 元件與圖示規範」：引用共用工程規�
 ## ERP-S067 develop 自動部署到示範站（2026-12-15）
 
 依本人 2026-12-15 決定「develop 自動部署到測試、main 手動部署到正式」，修改 `.github/workflows/release.yml`：合併到 develop 後建置映像並自動部署到 dev（示範／測試站）；prod 仍只能從 main 由本人手動觸發，「dev 只接受 develop、prod 只接受 main」的檢查保留。README 部署說明同步更新。待審 PR。 詳見 [任務紀錄](ai/ERP-S067.md)。
+
+ERP-S065 圖示與字型修正（2026-12-15）：基礎元件及業務頁圖示改用已安裝的 @lucide/vue 1.92.0 具名元件（1.8 筆畫），移除符號與自繪圖示，保留品牌及資料圖表。加入本地 Inter／JetBrains Mono latin 可變字型與授權，增加指標骨架上方間距，修正 dialog 初始焦點順序。31 項前端測試、typecheck、build、兩項工程規範檢查通過；瀏覽器視覺與鍵盤焦點尚未驗收。未連外、新增套件、修改後端／API、切分支、commit 或 push；Portal 索引待派工者同步。詳見 [圖示與字型修正](ai/ERP-S065.md#圖示與字型修正2026-12-15)。
+
+## ERP-S069 Lucide 圖示與字型第三輪收尾（2026-12-16）
+
+承接 ERP-S065，修正初驗四項：側欄依設計稿改純文字並靠左、膠囊與提示列圖示縮為 14／16px、狀態頁補圓形底、載入 spinner 加旋轉動畫並尊重減少動態設定。31 項前端測試、typecheck、build、規範檢查通過；Playwright 於 1440／390 淺深色檢視 ui-kit、登入、儀表板、點收入庫（API 為攔截假資料）。中文字型待核准套件。未 commit、push 或改後端。詳見 [ERP-S069](ai/ERP-S069.md)。
