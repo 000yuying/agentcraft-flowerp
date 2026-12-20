@@ -2,6 +2,12 @@
 
 # 專案進度
 
+## ERP-S023 庫存總覽與補貨建議（2026-12-19）
+
+已核對既有後端與規範，待本人確認「低於」與既有小於等於的差異，以及 pending 預計入庫量是否作為在途並扣除補貨建議。依工單要求暫停相關實作；公式提案、選項與證據見 [任務紀錄](ai/ERP-S023.md)。目前僅新增文件，沒有 API、OpenAPI 或 migration 變更。兩項工程規範檢查通過；Go 契約測試於 setup 因快取權限失敗，沙箱外重跑申請亦失敗，測試案例未執行。未 commit、push 或部署；Portal 全域索引待派工者同步。
+
+2026-12-20 續作：本人已定案低庫存為 stock <= reorder_level、在途為 pending 預計量總和、補貨為 max(reorder_level − stock − 在途, 0)，狀態改為待 Code Review。新增認證後 GET /api/inventory-overview、低庫存篩選與分頁及 OpenAPI／測試。16 操作契約、無資料庫 HTTP 認證與輸入驗證、Go vet/build、兩項規範檢查通過；完整測試未通過，資料庫整合因連線權限未執行，首頁／照片另缺建置產物且 vue-tsc 未安裝。Portal 更新與沙箱外重跑遭自動核准拒絕，交派工者同步；未 commit、push 或部署。公式、檔案與完整限制見 [任務紀錄](ai/ERP-S023.md)。
+
 任務：ERP-S001；日期：2026-12-05。
 
 本階段建立獨立 Git 與私人遠端，分支使用 main、develop、feat/*、fix/*、hotfix/*。框架、產品功能、部署尚未驗收。

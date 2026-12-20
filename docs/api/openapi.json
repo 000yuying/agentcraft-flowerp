@@ -1414,6 +1414,127 @@
           }
         }
       }
+    },
+    "/api/inventory-overview": {
+      "get": {
+        "summary": "庫存總覽與補貨建議",
+        "responses": {
+          "200": {
+            "description": "成功；所有數量以精確十進位字串回傳，空結果 data 為 []。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/InventoryOverviewProduct"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ],
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "per_page": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或憑證無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢參數格式或範圍無效。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "唯讀；operator、viewer 皆可查詢。低庫存＝stock <= reorder_level（含 0＝0）；在途＝所有 pending 入庫單 expected_quantity 總和，received 不計，不設日期窗口；建議補貨＝max(reorder_level − stock − 在途, 0)。依商品 id 遞增分頁，回傳商品及其預設供應商識別供前端勾選，本 API 不建立採購草稿。資料不變時重複 GET 一致，不需 Idempotency-Key；點收或其他異動後需重新查詢，結果不是預留或採購承諾。分頁總數與資料為各自查詢，併行異動時可能有短暫差異。Cache-Control: no-store。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "low_stock",
+            "in": "query",
+            "description": "省略或空字串不篩選；true 只列低庫存，false 只列非低庫存。僅接受小寫 true／false。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "",
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
+            },
+            "description": "空字串沿用預設值。"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "description": "空字串沿用預設值。"
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -2069,6 +2190,69 @@
           "activities",
           "counts"
         ]
+      },
+      "InventoryOverviewProduct": {
+        "type": "object",
+        "required": [
+          "stock",
+          "reorder_level",
+          "in_transit",
+          "suggested_quantity",
+          "id",
+          "sku",
+          "name",
+          "low_stock",
+          "supplier_id",
+          "supplier_name"
+        ],
+        "properties": {
+          "stock": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "非負精確整數十進位字串，不限 int64。"
+          },
+          "reorder_level": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "非負精確整數十進位字串，不限 int64。"
+          },
+          "in_transit": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "非負精確整數十進位字串，不限 int64。"
+          },
+          "suggested_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "非負精確整數十進位字串，不限 int64。"
+          },
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "low_stock": {
+            "type": "boolean"
+          },
+          "supplier_id": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int64"
+          },
+          "supplier_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
       }
     }
   }
