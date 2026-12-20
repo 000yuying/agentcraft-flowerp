@@ -17,6 +17,7 @@ import (
 
 func API(route *routing.Router, cfg *config.Config) {
 	route.Get("/version", version)
+	route.Middleware(auth.Via(inventory.User)).Get("/inventory-overview", inventory.Overview)
 	route.Get("/demo", demo.Show)
 	route.Post("/session", sessions.Store).Middleware(middleware.ThrottlePerMinute(5).WithBucket("inventory-login"))
 	route.Middleware(auth.Via(inventory.User)).Delete("/session", sessions.Destroy)
