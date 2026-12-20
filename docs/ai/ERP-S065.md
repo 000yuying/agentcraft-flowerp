@@ -158,3 +158,17 @@ dist/assets/index-CaLs2QDJ.js   134.02 kB │ gzip: 48.33 kB
 兩項工程規範檢查輸出分別為「工程規範引用 0.2.1：一致。」與「工程規範 0.2.1：內容與格式檢查通過。」；`git diff --check` 無輸出。
 
 未做／限制：Vite 在沙箱外已可啟動；Chromium 沙箱內仍因 `bootstrap_check_in … Permission denied (1100)`／SIGTRAP 啟動失敗，沙箱外執行申請回 `Rejected("approval request failed")`。因此 1440／390px 淺深色截圖、computed style、真實 hover／focus、Tab／dialog 焦點回歸均未完成，不以 SSR 或 CSS 閱讀代稱瀏覽器驗收。待派工者補驗。未修改後端、安裝套件、載入外部字型／圖片、切換分支、commit 或 push。Portal 全域索引仍未同步（工作樹可寫範圍外，且既有交接已記錄未找到 ERP-S065）；請派工者將本段連回原任務，狀態維持待 Code Review／補畫面驗收。
+
+## 圖示與字型修正（2026-12-15）
+
+依本人最新共通規則，保留派工者已更新的 `@lucide/vue` 1.92.0 套件檔，在原工作樹修改，未新增套件、連外、切分支、commit 或 push；後端與 API 未修改。
+
+- 唯讀參考設計畫板 AgentCraft 七個產品設計提案的 FlowERPInventory、ERPPurchase、ERPStatesA／B；依導覽與狀態用途選用 ChartNoAxesCombined、Warehouse、FileText、ScanLine、Tag、PackageOpen、Search、WifiOff、ShieldAlert 等具名元件，沒有搬入畫板 HTML。
+- 基礎元件與既有業務頁面的符號圖示、自繪導覽 SVG 改成 Lucide；全部指定 1.8 筆畫、aria-hidden，沿用元件的 currentColor 與 round linecap／linejoin。原生選單選項移除勾號，以「相符」文字呈現。品牌 Logo 與實際資料圖表保留；商品缺圖改用 Lucide 類別圖示。
+- Inter 5.3.2、JetBrains Mono 5.3.1 的 latin WOFF2 與授權放在 `frontend/src/assets/fonts/`，CSS 相對路徑交給 Vite 產生雜湊資源；font-display swap、100–900 與 Fontsource latin unicode-range 已設定。中文字使用系統字型，等寬 token 仍以 JetBrains Mono 開頭。Fraunces 不適用本產品，未散布。
+- 第三方授權整理於 `docs/third-party-licenses.md`；Lucide 完整授權亦放在字型資源目錄。
+- 指標標籤與數字／骨架距離增加至 12px；共用 dialog 開啟後選第一個可輸入欄位，沒有欄位才選主要按鈕，移除關閉按鈕 autofocus。既有點收確認 dialog 沒有欄位，改聚焦確認送出。
+
+驗證：`cd frontend && npm test && npm run typecheck && npm run build` 結束碼 0，31 項測試全數通過，無略過。新增前端符號／自繪圖示掃描、Lucide SSR 筆畫與無障礙屬性、本地字型檔頭／授權／CSS 路徑與設定檢查。最終建置產生兩個 WOFF2 雜湊資源，沒有字型解析警告。兩項工程規範檢查與 `git diff --check` 通過。
+
+本輪未執行瀏覽器視覺與實際鍵盤焦點驗收，不能以 SSR、型別檢查代稱完成。Portal 全域進度仍交派工者同步（既有紀錄所述索引位於可寫範圍外），摘要請更新為「圖示與本地字型修正完成，31 項測試、typecheck、build 與規範檢查通過；待瀏覽器與人工畫面驗收」。

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowRight, Check, Menu, Moon, Plus, Sun, X } from '@lucide/vue';
 import {computed,onMounted,onUnmounted,ref,watch} from 'vue';
 import {request,describeLoginError,type Session} from './api';
 import {workspace as w,refresh,fail,api,operator,readPending} from './workspace';
@@ -18,11 +19,11 @@ const demo=ref<DemoInfo|null>(null);
 const recovery=ref<'order'|'receive'|null>(null);
 const theme=ref(localStorage.getItem('flowerp.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
 const nav = [
-  { path: '/dashboard', title: '儀表板', icon: 'M4 19V5m0 14h16M8 15v-3m4 3V7m4 8V9' },
-  { path: '/inventory', title: '庫存', icon: 'M4 3v18M20 3v18M4 12h16M4 20h16M7 6h4v6H7zm6 9h4v5h-4z' },
-  { path: '/receipts', title: '入庫單', icon: 'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6' },
-  { path: '/receiving', title: '點收入庫', icon: 'M4 8V4h4m8 0h4v4m0 8v4h-4m-8 0H4v-4m4-4 3 3 5-6' },
-  { path: '/products', title: '商品', icon: 'M3 4h8l10 10-7 7L4 11zM8 8h.01' },
+  { path: '/dashboard', title: '儀表板' },
+  { path: '/inventory', title: '庫存' },
+  { path: '/receipts', title: '入庫單' },
+  { path: '/receiving', title: '點收入庫' },
+  { path: '/products', title: '商品' },
 ];
 const page=computed(()=>route.value.split('?')[0]??'/dashboard');
 const knownPage=computed(()=>['/','/login',...nav.map(n=>n.path),'/receipts/new'].includes(page.value)||/^\/receipts\/[1-9]\d*$/.test(page.value)||/^\/receiving\/[^/]+$/.test(page.value));
@@ -51,29 +52,29 @@ onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeE
  <p v-if="demo&&w.session" class="demo-banner warning" role="note">{{demoNotice(demo.reset_minutes)}}</p>
  <main v-if="!knownPage" class="card empty"><h1>404 找不到頁面</h1><p>此網址不存在。</p><a href="#/">回首頁</a></main>
  <div v-else-if="!w.session" class="login-page"><main id="main" tabindex="-1" class="card login-card stack" :class="{'login-wide':demo}">
-  <div class="row between"><BrandLogo :size="44"/><button class="icon-button" aria-label="切換深淺色模式" @click="toggleTheme">{{theme==='light'?'☾':'☀'}}</button></div>
-  <div class="login-layout"><div class="stack login-intro"><div><h1>FlowERP 倉儲進銷存</h1><p class="muted">{{demo?'選一個角色，就能直接登入試用':'請使用管理人員建立的帳號登入'}}</p></div><section v-if="demo" class="stack demo-accounts" aria-label="示範帳號"><div class="demo-roles" role="radiogroup" aria-label="選擇示範角色"><button v-for="a in demo.accounts" :key="a.email" type="button" role="radio" class="demo-role" :class="{'is-selected':selectedRole?.email===a.email}" :aria-checked="selectedRole?.email===a.email" :disabled="!demo.password||w.busy" @click="fillDemo(a.email)"><span class="demo-role-head"><strong>{{a.label}}</strong><span v-if="selectedRole?.email===a.email" class="demo-role-check">✓ 已選擇</span></span><span class="demo-role-desc">{{roleText[a.role]}}</span></button></div><p v-if="selectedRole" class="demo-role-current small">{{roleText[selectedRole.role]}}</p><details class="small muted demo-manual"><summary>改用帳號密碼登入</summary><p>帳號：<template v-for="(a,i) in demo.accounts" :key="a.email"><span v-if="i">、</span><code>{{a.email}}</code></template>（{{demo.accounts.map(a=>a.label).join('、')}}），兩個角色共用同一組密碼。</p><button type="button" class="small-button" :disabled="!demo.password" @click="copyDemoPassword">{{copied?'已複製密碼':'複製示範密碼'}}</button></details></section></div><div class="stack login-form"><p v-if="w.error" class="notice danger" role="alert">{{w.error}}</p><p v-if="demo" class="demo-hint" role="note">{{demoNotice(demo.reset_minutes)}}</p><form class="stack" :aria-busy="w.busy" @submit.prevent="login"><label>電子郵件<input v-model="email" type="email" placeholder="請輸入帳號電子郵件" autocomplete="username" required maxlength="255"></label><label for="login-password">密碼</label><div class="row"><input id="login-password" class="grow" v-model="password" :type="showPassword?'text':'password'" placeholder="請輸入密碼" autocomplete="current-password" required><button type="button" :aria-label="showPassword?'隱藏密碼':'顯示密碼'" @click="showPassword=!showPassword">{{showPassword?'隱藏':'顯示'}}</button></div><button class="primary" :disabled="w.busy">{{w.busy?'登入中…':'登入'}}</button></form>
+  <div class="row between"><BrandLogo :size="44"/><button class="icon-button" aria-label="切換深淺色模式" @click="toggleTheme"><component :is="theme==='light'?Moon:Sun" :stroke-width="1.8" aria-hidden="true"/></button></div>
+  <div class="login-layout"><div class="stack login-intro"><div><h1>FlowERP 倉儲進銷存</h1><p class="muted">{{demo?'選一個角色，就能直接登入試用':'請使用管理人員建立的帳號登入'}}</p></div><section v-if="demo" class="stack demo-accounts" aria-label="示範帳號"><div class="demo-roles" role="radiogroup" aria-label="選擇示範角色"><button v-for="a in demo.accounts" :key="a.email" type="button" role="radio" class="demo-role" :class="{'is-selected':selectedRole?.email===a.email}" :aria-checked="selectedRole?.email===a.email" :disabled="!demo.password||w.busy" @click="fillDemo(a.email)"><span class="demo-role-head"><strong>{{a.label}}</strong><span v-if="selectedRole?.email===a.email" class="demo-role-check"><Check :stroke-width="1.8" aria-hidden="true" /> 已選擇</span></span><span class="demo-role-desc">{{roleText[a.role]}}</span></button></div><p v-if="selectedRole" class="demo-role-current small">{{roleText[selectedRole.role]}}</p><details class="small muted demo-manual"><summary>改用帳號密碼登入</summary><p>帳號：<template v-for="(a,i) in demo.accounts" :key="a.email"><span v-if="i">、</span><code>{{a.email}}</code></template>（{{demo.accounts.map(a=>a.label).join('、')}}），兩個角色共用同一組密碼。</p><button type="button" class="small-button" :disabled="!demo.password" @click="copyDemoPassword">{{copied?'已複製密碼':'複製示範密碼'}}</button></details></section></div><div class="stack login-form"><p v-if="w.error" class="notice danger" role="alert">{{w.error}}</p><p v-if="demo" class="demo-hint" role="note">{{demoNotice(demo.reset_minutes)}}</p><form class="stack" :aria-busy="w.busy" @submit.prevent="login"><label>電子郵件<input v-model="email" type="email" placeholder="請輸入帳號電子郵件" autocomplete="username" required maxlength="255"></label><label for="login-password">密碼</label><div class="row"><input id="login-password" class="grow" v-model="password" :type="showPassword?'text':'password'" placeholder="請輸入密碼" autocomplete="current-password" required><button type="button" :aria-label="showPassword?'隱藏密碼':'顯示密碼'" @click="showPassword=!showPassword">{{showPassword?'隱藏':'顯示'}}</button></div><button class="primary" :disabled="w.busy">{{w.busy?'登入中…':'登入'}}</button></form>
   <details class="small muted"><summary>關於此示範</summary>所有商品、供應商與單據皆為虛構的示範資料</details>
  </div></div></main></div>
  <div v-else class="shell">
   <div v-if="menu" class="drawer-backdrop" @click="closeMenu"></div>
   <aside id="navigation" ref="drawer" class="sidebar" :class="{open:menu}" :aria-label="menu?'主要導覽抽屜':'主要導覽'">
-   <button class="drawer-close" aria-label="關閉導覽選單" @click="closeMenu">關閉 ×</button>
+   <button class="drawer-close" aria-label="關閉導覽選單" @click="closeMenu">關閉 <X :stroke-width="1.8" aria-hidden="true" /></button>
    <a class="brand" href="#/dashboard"><BrandLogo class="desktop-logo" tone="onDark" :wordmark="false"/><BrandLogo class="mobile-logo" tone="onDark"/></a>
-   <nav><a v-for="n in nav" :key="n.path" :href="'#'+n.path" :aria-label="n.title" :aria-current="page.startsWith(n.path)?'page':undefined"><svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path :d="n.icon" /></svg><span class="nav-label">{{n.title}}</span></a><span v-for="n in ['供應商','報表']" :key="n" class="nav-disabled" aria-disabled="true">{{n}}<small>規劃中</small></span></nav>
+   <nav><a v-for="n in nav" :key="n.path" :href="'#'+n.path" :aria-label="n.title" :aria-current="page.startsWith(n.path)?'page':undefined"><span class="nav-label">{{n.title}}</span></a><span v-for="n in ['供應商','報表']" :key="n" class="nav-disabled" aria-disabled="true">{{n}}<small>規劃中</small></span></nav>
    <div class="sidebar-foot"><p>庫存與到貨作業</p><small>每筆數量，以實際點收為準。</small></div>
   </aside>
   <div class="content">
    <header class="topbar">
-    <button ref="menuButton" class="mobile-menu icon-button" aria-label="開啟導覽選單" aria-controls="navigation" :aria-expanded="menu" @click="openMenu">☰</button><h1>{{title}}</h1>
+    <button ref="menuButton" class="mobile-menu icon-button" aria-label="開啟導覽選單" aria-controls="navigation" :aria-expanded="menu" @click="openMenu"><Menu :stroke-width="1.8" aria-hidden="true" /></button><h1>{{title}}</h1>
     <form class="top-search" role="search" @submit.prevent="submitSearch"><label class="sr-only" for="global-search">搜尋商品名稱或編號</label><input id="global-search" v-model="search" type="search" placeholder="搜尋商品名稱、編號…"></form>
-    <a v-if="operator()" href="#/receipts/new" class="button primary new-order">＋ 新增入庫單</a>
+    <a v-if="operator()" href="#/receipts/new" class="button primary new-order"><Plus :stroke-width="1.8" aria-hidden="true" /> 新增入庫單</a>
     <div class="identity"><span class="avatar" aria-hidden="true">{{w.session.user.name.slice(0,1)}}</span><div><p>{{w.session.user.name}}</p><small>{{operator()?'入庫員':'檢視者'}}</small></div><button @click="logout">登出</button></div>
-    <button class="icon-button" aria-label="切換深淺色模式" @click="toggleTheme">{{theme==='light'?'☾':'☀'}}</button>
+    <button class="icon-button" aria-label="切換深淺色模式" @click="toggleTheme"><component :is="theme==='light'?Moon:Sun" :stroke-width="1.8" aria-hidden="true"/></button>
    </header>
    <main id="main" tabindex="-1" class="main-content" :aria-busy="w.busy">
     <div v-if="w.error" role="alert" class="notice danger row between"><p>{{w.error}}</p><button :disabled="w.busy" @click="refresh">重新載入</button></div>
-    <p v-if="recovery" class="notice warning">先前有一筆結果待確認。<a :href="recovery==='order'?'#/receipts/new':'#/receiving'" @click="recovery=null">前往原內容重試 →</a></p>
+    <p v-if="recovery" class="notice warning">先前有一筆結果待確認。<a :href="recovery==='order'?'#/receipts/new':'#/receiving'" @click="recovery=null">前往原內容重試 <ArrowRight :stroke-width="1.8" aria-hidden="true" /></a></p>
     <div v-if="w.loading&&!w.dashboard" role="status" class="stack"><p>正在取得最新資料…</p><div class="skeleton"></div></div>
     <DashboardView v-else-if="page==='/dashboard'"/>
     <InventoryView v-else-if="page==='/inventory'||page==='/products'" :key="page" :cards="page==='/products'" :query="inventoryQuery" :low="route.includes('low=1')"/>

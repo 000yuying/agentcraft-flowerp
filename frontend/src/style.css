@@ -987,3 +987,8 @@ input[type=checkbox] {
  .inventory-results td:nth-child(5) { grid-column: 2; grid-row: 3; justify-content: flex-end; }
  .inventory-results td:nth-child(3) { grid-column: 1 / -1; grid-row: 4; }
 }
+
+/* Lucide 預設尺寸：行內與按鈕內 16px，圖示按鈕 20px（ui.css 的元件規則優先） */
+svg.lucide{width:16px;height:16px;flex:none;vertical-align:middle}
+.icon-button svg.lucide{width:20px;height:20px}
+.drawer-close svg.lucide{width:16px;height:16px}
