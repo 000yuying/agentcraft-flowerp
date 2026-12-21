@@ -6,6 +6,7 @@ import {workspace as w,refresh,fail,api,operator,readPending} from './workspace'
 import BrandLogo from './components/BrandLogo.vue';
 import DashboardView from './views/DashboardView.vue';
 import InventoryView from './views/InventoryView.vue';
+import InventoryOverviewView from './views/InventoryOverviewView.vue';
 import OrdersView from './views/OrdersView.vue';
 import CreateOrderView from './views/CreateOrderView.vue';
 import ReceivingView from './views/ReceivingView.vue';
@@ -77,7 +78,8 @@ onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeE
     <p v-if="recovery" class="notice warning">先前有一筆結果待確認。<a :href="recovery==='order'?'#/receipts/new':'#/receiving'" @click="recovery=null">前往原內容重試 <ArrowRight :stroke-width="1.8" aria-hidden="true" /></a></p>
     <div v-if="w.loading&&!w.dashboard" role="status" class="stack"><p>正在取得最新資料…</p><div class="skeleton"></div></div>
     <DashboardView v-else-if="page==='/dashboard'"/>
-    <InventoryView v-else-if="page==='/inventory'||page==='/products'" :key="page" :cards="page==='/products'" :query="inventoryQuery" :low="route.includes('low=1')"/>
+    <InventoryOverviewView v-else-if="page==='/inventory'" :query="inventoryQuery" :low="route.includes('low=1')"/>
+    <InventoryView v-else-if="page==='/products'" :key="page" :cards="page==='/products'" :query="inventoryQuery" :low="route.includes('low=1')"/>
     <CreateOrderView v-else-if="page==='/receipts/new'"/>
     <OrdersView v-else-if="page==='/receipts'" :pending="route.includes('status=pending')"/>
     <DetailView v-else-if="page.startsWith('/receipts/')" :key="page" :id="Number(page.split('/')[2])"/>
