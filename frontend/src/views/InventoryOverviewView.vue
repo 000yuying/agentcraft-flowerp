@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import ListSkeleton from '../components/ListSkeleton.vue';
+import UiState from '../components/ui/UiState.vue';
 import {computed,ref,watch} from 'vue';
 import {api} from '../workspace';
 import {ApiError,type InventoryOverviewResponse} from '../api';
@@ -27,11 +29,12 @@ void reload();
   <div class="row overview-tabs" aria-label="庫存篩選"><button v-for="tab in ([['all','全部'],['low','需要補貨'],['enough','庫存足夠']] as const)" :key="tab[0]" :aria-pressed="filter===tab[0]" @click="pick(tab[0])">{{tab[1]}}</button></div>
   <p class="small muted">需要補貨：現有庫存小於等於安全存量（含零）。建議補貨量 = 安全存量 − 現有 − 待點收量，最低為 0；數量以後端回傳為準。</p>
   <p class="small muted">在途為所有待點收入庫單的預計量，不含已入庫單；不代表採購單或到貨承諾。</p>
-  <p v-if="loading" role="status">庫存載入中…</p>
+  <ListSkeleton v-if="loading" label="庫存載入中…"/>
   <div v-else-if="error" role="alert" class="notice danger"><p>{{error}}</p><button @click="reload">重試</button></div>
   <template v-else-if="result">
    <p role="status">篩選後共 {{fmt(result.pagination.total)}} 項；本頁顯示 {{rows.length}} 項</p>
-   <div class="table-wrap inventory-results" role="region" aria-label="庫存總覽表格" tabindex="0"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader">選取</th><th role="columnheader">品項</th><th role="columnheader">現有</th><th role="columnheader">安全存量</th><th role="columnheader">狀態</th><th role="columnheader">在途（待點收）</th><th role="columnheader">建議補貨</th><th role="columnheader">供應商</th></tr></thead>
+   <UiState v-if="!rows.length" :kind="search||filter!=='all'?'search':'empty'" :title="search?'本頁查無商品':'目前沒有符合條件的商品'" description="可清除本頁搜尋、查看全部庫存，或使用下方按鈕切換頁次。"><template #action><button @click="search='';pick('all')">查看全部庫存</button></template></UiState>
+   <div v-else class="table-wrap inventory-results" role="region" aria-label="庫存總覽表格" tabindex="0"><table role="table"><thead role="rowgroup"><tr role="row"><th role="columnheader">選取</th><th role="columnheader">品項</th><th role="columnheader">現有</th><th role="columnheader">安全存量</th><th role="columnheader">狀態</th><th role="columnheader">在途（待點收）</th><th role="columnheader">建議補貨</th><th role="columnheader">供應商</th></tr></thead>
     <tbody role="rowgroup"><tr v-for="p in rows" :key="p.id" role="row" :class="{'overview-selected':selected.includes(p.id)}">
      <td role="cell" data-label="選取"><label class="overview-check"><input v-model="selected" type="checkbox" :value="p.id" :aria-label="'選取 '+p.name"></label></td>
      <td role="cell" data-label="品項"><strong>{{p.name}}</strong><br><span class="small muted">{{p.sku}}</span></td>
@@ -40,7 +43,7 @@ void reload();
      <td role="cell" data-label="在途（待點收）" class="number">{{fmt(p.in_transit)}}</td><td role="cell" data-label="建議補貨" class="number"><strong>{{fmt(p.suggested_quantity)}}</strong></td>
      <td role="cell" data-label="供應商">{{p.supplier_name??'未指定'}}</td>
     </tr></tbody></table></div>
-   <div v-if="!rows.length" class="empty"><p>{{search?'本頁沒有符合搜尋的商品；可清除搜尋或切換頁次。':'沒有符合條件的商品。'}}</p><button v-if="search" @click="search=''">清除搜尋</button></div>
+
    <div class="row between"><button :disabled="page<=1" @click="page--;reload()">上一頁</button><span>第 {{page}} 頁</span><button :disabled="page*result.pagination.per_page>=result.pagination.total||page>=1000000" @click="page++;reload()">下一頁</button></div>
   </template>
   <aside v-if="selected.length" class="overview-selection" aria-label="已選取商品"><strong>已選 {{selected.length}} 項 · 共 {{fmt(quantity)}} 件</strong><button @click="selected=[]">取消選取</button><button disabled aria-describedby="purchase-unavailable">建立採購單草稿</button></aside>

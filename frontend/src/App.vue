@@ -3,6 +3,8 @@ import { ArrowRight, Check, Menu, Moon, Plus, Sun, X } from '@lucide/vue';
 import {computed,onMounted,onUnmounted,ref,watch} from 'vue';
 import {request,describeLoginError,type Session} from './api';
 import {workspace as w,refresh,fail,api,operator,readPending} from './workspace';
+import NetworkNotice from './components/NetworkNotice.vue';
+import ListSkeleton from './components/ListSkeleton.vue';
 import BrandLogo from './components/BrandLogo.vue';
 import DashboardView from './views/DashboardView.vue';
 import InventoryView from './views/InventoryView.vue';
@@ -49,6 +51,7 @@ onMounted(()=>{document.documentElement.dataset.theme=theme.value;void loadDemo(
 onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeEventListener('keydown',keyboard)});
 </script>
 <template>
+ <NetworkNotice/>
  <a class="skip" href="#main" @click.prevent="skipMain">跳至主要內容</a>
  <p v-if="demo&&w.session" class="demo-banner warning" role="note">{{demoNotice(demo.reset_minutes)}}</p>
  <main v-if="!knownPage" class="card empty"><h1>404 找不到頁面</h1><p>此網址不存在。</p><a href="#/">回首頁</a></main>
@@ -76,7 +79,8 @@ onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeE
    <main id="main" tabindex="-1" class="main-content" :aria-busy="w.busy">
     <div v-if="w.error" role="alert" class="notice danger row between"><p>{{w.error}}</p><button :disabled="w.busy" @click="refresh">重新載入</button></div>
     <p v-if="recovery" class="notice warning">先前有一筆結果待確認。<a :href="recovery==='order'?'#/receipts/new':'#/receiving'" @click="recovery=null">前往原內容重試 <ArrowRight :stroke-width="1.8" aria-hidden="true" /></a></p>
-    <div v-if="w.loading&&!w.dashboard" role="status" class="stack"><p>正在取得最新資料…</p><div class="skeleton"></div></div>
+    <ListSkeleton v-if="w.busy&&!w.dashboard" :cards="page==='/products'"/>
+    <div v-else-if="!w.dashboard&&w.error" class="card"><p>尚未取得資料，請使用上方「重新載入」重試。</p></div>
     <DashboardView v-else-if="page==='/dashboard'"/>
     <InventoryOverviewView v-else-if="page==='/inventory'" :query="inventoryQuery" :low="route.includes('low=1')"/>
     <InventoryView v-else-if="page==='/products'" :key="page" :cards="page==='/products'" :query="inventoryQuery" :low="route.includes('low=1')"/>
