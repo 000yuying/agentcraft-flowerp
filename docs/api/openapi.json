@@ -622,10 +622,37 @@
     "/api/suppliers": {
       "get": {
         "summary": "取得供應商",
-        "description": "",
+        "description": "依代碼排序；未帶參數時回傳全部（含已停用）。counts 不受篩選影響。",
         "security": [
           {
             "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "in_use 為未停用",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "in_use",
+                "active",
+                "watch",
+                "inactive"
+              ]
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "比對名稱、統一編號或供應品項名稱",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
           }
         ],
         "responses": {
@@ -641,6 +668,237 @@
                       "items": {
                         "$ref": "#/components/schemas/Supplier"
                       }
+                    },
+                    "counts": {
+                      "$ref": "#/components/schemas/SupplierCounts"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "counts"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "新增供應商",
+        "description": "代碼由系統產生；status 省略時為 active。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SupplierDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON 格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有維護權限（supplier_forbidden）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到供應商或商品",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本過期（state_conflict）或冪等鍵內容不同（idempotency_conflict）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "寫入次數超過限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/suppliers/similar": {
+      "get": {
+        "summary": "查詢可能重複的供應商",
+        "description": "僅供提醒，不阻擋儲存。忽略空白與大小寫後名稱相同或互相包含（單一字只比對相同），或統一編號相同；最多 10 筆。name 與 tax_id 至少一項。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": false,
+            "description": "供應商名稱",
+            "schema": {
+              "type": "string",
+              "maxLength": 255
+            }
+          },
+          {
+            "name": "tax_id",
+            "in": "query",
+            "required": false,
+            "description": "統一編號",
+            "schema": {
+              "type": "string",
+              "maxLength": 8
+            }
+          },
+          {
+            "name": "exclude_id",
+            "in": "query",
+            "required": false,
+            "description": "修改時排除自己",
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SimilarSupplier"
+                      }
                     }
                   },
                   "required": [
@@ -652,6 +910,217 @@
           },
           "401": {
             "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/suppliers/{id}": {
+      "get": {
+        "summary": "取得供應商與供應品項",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SupplierDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到供應商或商品",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "summary": "修改或停用供應商",
+        "description": "整筆覆寫，products 為完整清單；revision 須為目前版本。沒有刪除 API，停用請將 status 設為 inactive。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SupplierUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/SupplierDetail"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "JSON 格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "沒有維護權限（supplier_forbidden）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到供應商或商品",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "版本過期（state_conflict）或冪等鍵內容不同（idempotency_conflict）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入不正確",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationError"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "寫入次數超過限制",
             "content": {
               "application/json": {
                 "schema": {
@@ -1703,12 +2172,67 @@
           },
           "name": {
             "type": "string"
+          },
+          "tax_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{8}$",
+            "description": "升級前建立的資料為 null"
+          },
+          "contact_name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "payment_terms": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "net_30",
+              "net_45",
+              "cod",
+              "prepaid",
+              null
+            ],
+            "description": "net_30 月結 30 天、net_45 月結 45 天、cod 貨到付款、prepaid 預付；升級前建立的資料為 null"
+          },
+          "category": {
+            "type": "string"
+          },
+          "min_order_note": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "watch",
+              "inactive"
+            ],
+            "description": "active 合作中、watch 觀察中、inactive 已停用"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
           }
         },
         "required": [
           "id",
           "code",
-          "name"
+          "name",
+          "tax_id",
+          "contact_name",
+          "phone",
+          "payment_terms",
+          "category",
+          "min_order_note",
+          "status",
+          "revision"
         ]
       },
       "Location": {
@@ -2253,6 +2777,283 @@
             ]
           }
         }
+      },
+      "SupplierProduct": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "unit_price": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "新臺幣整數元"
+          },
+          "lead_days": {
+            "type": "integer",
+            "description": "交期天數"
+          }
+        },
+        "required": [
+          "product_id",
+          "sku",
+          "name",
+          "unit_price",
+          "lead_days"
+        ]
+      },
+      "SupplierDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Supplier"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "products": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SupplierProduct"
+                }
+              }
+            },
+            "required": [
+              "products"
+            ]
+          }
+        ]
+      },
+      "SupplierProductInput": {
+        "type": "object",
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "unit_price": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10000000
+          },
+          "lead_days": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 365
+          }
+        },
+        "required": [
+          "product_id",
+          "unit_price",
+          "lead_days"
+        ]
+      },
+      "SupplierInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "tax_id": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$"
+          },
+          "contact_name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "payment_terms": {
+            "type": "string",
+            "enum": [
+              "net_30",
+              "net_45",
+              "cod",
+              "prepaid"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "min_order_note": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "watch",
+              "inactive"
+            ],
+            "description": "active 合作中、watch 觀察中、inactive 已停用"
+          },
+          "products": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SupplierProductInput"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "tax_id",
+          "phone",
+          "payment_terms"
+        ]
+      },
+      "SupplierUpdate": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "tax_id": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$"
+          },
+          "contact_name": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32
+          },
+          "payment_terms": {
+            "type": "string",
+            "enum": [
+              "net_30",
+              "net_45",
+              "cod",
+              "prepaid"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "min_order_note": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "watch",
+              "inactive"
+            ],
+            "description": "active 合作中、watch 觀察中、inactive 已停用"
+          },
+          "products": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/SupplierProductInput"
+            }
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "name",
+          "tax_id",
+          "phone",
+          "payment_terms",
+          "status",
+          "products",
+          "revision"
+        ]
+      },
+      "SupplierCounts": {
+        "type": "object",
+        "properties": {
+          "in_use": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "watch": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "inactive": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "in_use",
+          "watch",
+          "inactive"
+        ]
+      },
+      "SimilarSupplier": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tax_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{8}$",
+            "description": "升級前建立的資料為 null"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "watch",
+              "inactive"
+            ],
+            "description": "active 合作中、watch 觀察中、inactive 已停用"
+          },
+          "similar_name": {
+            "type": "boolean"
+          },
+          "same_tax_id": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "tax_id",
+          "status",
+          "similar_name",
+          "same_tax_id"
+        ]
       }
     }
   }

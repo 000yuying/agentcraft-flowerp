@@ -121,6 +121,15 @@ func TestDemoResetRebuildsData(t *testing.T) {
 	if _, err := db.Exec(client.Context(), "insert into products(sku,name,stock) values ('VISITOR-1','訪客新增商品',3)"); err != nil {
 		t.Fatal(err)
 	}
+	// 供應品項靠 cascade 清除；訪客建立的供應商參照使用者，需先於使用者刪除。
+	for _, query := range []string{
+		"insert into suppliers(code,name,created_by) select 'VISITOR-SUP','訪客供應商',id from users limit 1",
+		"insert into supplier_products(supplier_id,product_id,unit_price,lead_days) select s.id,p.id,1,1 from suppliers s,products p where s.code='VISITOR-SUP' limit 1",
+	} {
+		if _, err := db.Exec(client.Context(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for range 2 {
 		client.Command("inventory:demo-reset").AssertSuccessful().AssertOutputContains("示範資料已重置：商品 42 筆、入庫單 120 筆、示範帳號 2 個").AssertOutputMissing(password)
 	}
@@ -128,6 +137,7 @@ func TestDemoResetRebuildsData(t *testing.T) {
 	client.AssertDatabaseMissing("products", db.Values{"sku": "VISITOR-1"})
 	client.AssertDatabaseCount("users", 3)
 	client.AssertDatabaseCount("api_tokens", 0)
+	client.AssertDatabaseCount("supplier_products", 0)
 	for _, role := range []string{"operator", "viewer"} {
 		rows, err := model.Query[models.User]().WhereEq("email", role+"@test.com").Get(client.Context())
 		if err != nil {
