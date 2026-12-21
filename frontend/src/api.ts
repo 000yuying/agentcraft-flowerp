@@ -23,3 +23,11 @@ export function describeLoginError(error:unknown):string {
  }
  return '無法連線至登入服務，請檢查網路，或稍後重新登入。';
 }
+
+export interface InventoryOverviewProduct {
+ id:number;sku:string;name:string;stock:string;reorder_level:string;in_transit:string;
+ suggested_quantity:string;low_stock:boolean;supplier_id:number|null;supplier_name:string|null;
+}
+export interface InventoryOverviewResponse {
+ data:InventoryOverviewProduct[];pagination:{page:number;per_page:number;total:number};
+}
