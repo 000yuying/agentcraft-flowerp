@@ -166,3 +166,9 @@ ERP-S065 圖示與字型修正（2026-12-15）：基礎元件及業務頁圖示�
 `feat/ERP-S024-inventory-overview-frontend` 新庫存頁接 ERP-S023 分頁 API，提供安全存量含等於的篩選、待點收與後端補貨建議、勾選總量；不在前端重算規則。採購寫入沒有 API，按鈕停用且明示不建立；設計稿無資料的 KPI／倉別及採購流程待人決定。README 同步本頁搜尋與功能限制。
 
 35 項單元測試、typecheck、build、兩項規範及差異格式檢查通過。新增桌面／手機 E2E，但 Chromium 啟動被系統拒絕，沙箱外申請亦失敗；未通過瀏覽器、截圖、實際對比／觸控與真實 API 整合驗收。未 commit、push 或部署。Portal 全域索引在可寫範圍外，請派工者同步；完整文件落差、待決與補跑見 [ERP-S024](ai/ERP-S024.md)。
+
+## ERP-S049 後端：負庫存擋下（2026-12-22）
+
+`feat/ERP-S049-negative-stock-guard` 盤點所有改動 `products.stock` 的路徑：develop 目前只有入庫（`POST /api/receipts`、`POST /api/receipt-orders/{id}/receive`）與示範資料指令，沒有任何扣庫存的 API；資料庫在建立資料表時就有 `products.stock >= 0` CHECK。本次新增共用扣庫存防線 `actions.IssueStock`（依商品 ID 順序 `for update` 鎖定、任一品項不足整張擋下、不扣任何品項）與唯讀預覽 `POST /api/stock-checks`（回每個品項帳上可用、本次數量、扣完後、`ok／low_stock／insufficient`），OpenAPI 只追加一個路徑與三個 schema。不需新 migration，示範資料重建後最低庫存為 0。
+
+臨時 PostgreSQL 18.3 容器：`go test ./... -count=1` 除前端未建置的 `TestProductPhotosServed`、`TestHomeAndNotFound` 外通過；另建 `_concurrency` 資料庫實跑真實多連線測試（四連線搶 5 個、各扣 2 個，兩成功兩擋下、庫存停在 1），拿掉鎖定時該測試失敗。`go vet`、`gofmt -l`、兩項規範檢查通過。出貨、調撥、報廢等單據 API 尚未存在，接上防線、擋下事件寫入異常儀表板與操作紀錄、409 錯誤格式待後續工單與本人決定。未 commit、push；Portal 待派工者同步。詳見 [ERP-S049](ai/ERP-S049.md)。
