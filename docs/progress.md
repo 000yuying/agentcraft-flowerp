@@ -166,3 +166,7 @@ ERP-S065 圖示與字型修正（2026-12-15）：基礎元件及業務頁圖示�
 `feat/ERP-S024-inventory-overview-frontend` 新庫存頁接 ERP-S023 分頁 API，提供安全存量含等於的篩選、待點收與後端補貨建議、勾選總量；不在前端重算規則。採購寫入沒有 API，按鈕停用且明示不建立；設計稿無資料的 KPI／倉別及採購流程待人決定。README 同步本頁搜尋與功能限制。
 
 35 項單元測試、typecheck、build、兩項規範及差異格式檢查通過。新增桌面／手機 E2E，但 Chromium 啟動被系統拒絕，沙箱外申請亦失敗；未通過瀏覽器、截圖、實際對比／觸控與真實 API 整合驗收。未 commit、push 或部署。Portal 全域索引在可寫範圍外，請派工者同步；完整文件落差、待決與補跑見 [ERP-S024](ai/ERP-S024.md)。
+
+## ERP-S035 退貨後端（2026-12-22）
+
+`feat/ERP-S035-returns-backend` 新增退貨單 API：`GET /api/return-orders`、`GET /api/return-orders/{id}`、`POST /api/return-orders`（Idempotency-Key）。退供應商（可關聯原進貨單、累計退貨量不超過原點收數量）與客戶退回（依檢驗結果回儲位／轉退供應商／報廢）在同一交易內處理庫存回沖並留下每項 stock_delta／stock_after。新增 `return_orders`、`return_order_lines`，已納入示範重置。只做後端、OpenAPI 與測試；批號、客戶退回對原出貨單的數量核對、主任核可與處理進度因系統尚無對應資料或角色，列為待決定，見 [ERP-S035](ai/ERP-S035.md)。

@@ -10,4 +10,5 @@ var All = []db.Migration{
 	{Name: "2026_12_06_000002_add_token_expiry", Run: addTokenExpiry},
 	{Name: "2026_12_07_000001_create_receipt_orders", Run: createReceiptOrders},
 	{Name: "2026_12_07_000002_create_api_tokens", Run: createAPITokens},
+	{Name: "2026_12_22_000001_create_return_orders", Run: createReturnOrders},
 }
