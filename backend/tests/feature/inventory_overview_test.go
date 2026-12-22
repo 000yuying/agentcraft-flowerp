@@ -140,7 +140,7 @@ func TestInventoryOverviewBearerTokenExpiryAndQueryFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	client.WithToken(token).GetJSON("/api/inventory-overview").AssertStatus(401)
-	if _, err := db.Exec(client.Context(), "drop table receipt_order_lines"); err != nil {
+	if _, err := db.Exec(client.Context(), "drop table receipt_order_lines cascade"); err != nil {
 		t.Fatal(err)
 	}
 	client.ActingAs(&user).GetJSON("/api/inventory-overview").AssertStatus(500)

@@ -257,7 +257,7 @@ Docker 是把程式連同執行環境打包成「容器」的工具，方便搬�
 - 目前是個人作品，聚焦入庫流程，不是完整的 ERP。
 - 已部署公開示範站：經 Cloudflare Tunnel 對外、資料每小時重置、登入頁公開入庫員與檢視者兩組示範帳號（部署步驟見 Infrastructure Repo 的部署手冊）。沒有正式營運環境。
 - 儲位只記在點收紀錄上；還沒有「每個儲位各有多少庫存」、儲位容量或儲位格管理。
-- 數量只能是整數；點收確認後不能修改原單，也還不能分批點收。
+- 數量只能是整數；點收確認後不能修改原單，畫面也還不能分批點收（後端 API 已提供，見 [ERP-S043](docs/ai/ERP-S043.md)）。
 - 掃描只支援會輸入文字的掃描槍，還不能用手機相機掃條碼。
 - 選單中的「供應商」「報表」還在規劃中，目前點不開。
 - 示範站使用共用 PostgreSQL 與 HTTPS（由 Cloudflare 處理）。合併到 develop 或 main 後，GitHub Actions 會自動建置容器映像並推到 GHCR（GitHub 的容器映像倉庫）；合併到 develop 後會自動部署到示範／測試站（dev）；正式站（prod）只能從 main 由本人在 Actions 手動觸發。設定見 [`release.yml`](.github/workflows/release.yml)。

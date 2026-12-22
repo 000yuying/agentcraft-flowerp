@@ -116,6 +116,14 @@ func SeedDemo(ctx context.Context) error {
 			if _, err = db.Exec(ctx, "update receipt_orders set number=? where id=?", receiptorders.Number(created, row.ID), row.ID); err != nil {
 				return err
 			}
+			var batch int64
+			if status == "received" {
+				created, err := db.SelectOne[struct{ ID int64 }](ctx, "insert into receipt_order_batches(order_id,sequence,completed,user_id,created_at) values (?,1,true,?,?) returning id", row.ID, actor.ID, created)
+				if err != nil {
+					return err
+				}
+				batch = created.ID
+			}
 			for j := 0; j < 2; j++ {
 				index := (i%5)*8 + 1 + (i+j)%7
 				product := ids[index]
@@ -154,6 +162,9 @@ func SeedDemo(ctx context.Context) error {
 					if _, err = db.Exec(ctx, "insert into stock_receipts(user_id,product_id,quantity,stock_after,idempotency_key,receipt_order_id,created_at) values (?,?,?,?,?,?,?)", actor.ID, product, actual, after, fmt.Sprintf("order:%d:%d", row.ID, line.ID), row.ID, created); err != nil {
 						return err
 					}
+				}
+				if _, err = db.Exec(ctx, "insert into receipt_order_batch_lines(batch_id,line_id,quantity,location_id,condition,stock_after) values (?,?,?,?,?,?)", batch, line.ID, actual, location.ID, condition, after); err != nil {
+					return err
 				}
 				if _, err = db.Exec(ctx, "update receipt_order_lines set received_quantity=?,location_id=?,condition=?,stock_after=? where id=?", actual, location.ID, condition, after, line.ID); err != nil {
 					return err

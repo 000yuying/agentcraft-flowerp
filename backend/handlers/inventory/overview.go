@@ -57,7 +57,7 @@ func Overview(r *web.Request) *web.Response {
  greatest(p.reorder_level::numeric-p.stock-coalesce(t.quantity,0),0)::text as suggested_quantity,
  p.stock<=p.reorder_level as low_stock,p.supplier_id,s.name as supplier_name
  from products p left join suppliers s on s.id=p.supplier_id
- left join (select l.product_id,sum(l.expected_quantity::numeric) as quantity
+ left join (select l.product_id,sum(greatest(l.expected_quantity-coalesce(l.received_quantity,0),0)::numeric) as quantity
  from receipt_order_lines l join receipt_orders o on o.id=l.order_id
  where o.status='pending' group by l.product_id) t on t.product_id=p.id`+where+" order by p.id limit ? offset ?", q.LowStock, q.LowStock, limit, int64(page-1)*int64(limit))
 	if err != nil {
