@@ -7,6 +7,11 @@ import (
 	"app/handlers/orderreceipts"
 	"app/handlers/receiptorders"
 	"app/handlers/sessions"
+	"app/handlers/stocktakeapprovals"
+	"app/handlers/stocktakecounts"
+	"app/handlers/stocktakerejections"
+	"app/handlers/stocktakes"
+	"app/handlers/stocktakesubmissions"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -31,6 +36,13 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders/{id}", receiptorders.Show)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/receipt-orders", receiptorders.Store)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/receipt-orders/{id}/receive", orderreceipts.Store)
+	route.Middleware(auth.Via(inventory.User)).Get("/stocktakes", stocktakes.Index)
+	route.Middleware(auth.Via(inventory.User)).Get("/stocktakes/{id}", stocktakes.Show)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/stocktakes", stocktakes.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Put("/stocktakes/{id}/lines/{line}", stocktakecounts.Update)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/stocktakes/{id}/submission", stocktakesubmissions.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/stocktakes/{id}/approval", stocktakeapprovals.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/stocktakes/{id}/rejection", stocktakerejections.Store)
 }
 
 // WritesPerIPPerMinute 限制每個訪客 IP 的登入後寫入次數。框架對已登入者依 user ID 計數，
