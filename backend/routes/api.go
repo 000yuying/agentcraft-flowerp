@@ -7,6 +7,7 @@ import (
 	"app/handlers/orderreceipts"
 	"app/handlers/receiptorders"
 	"app/handlers/sessions"
+	"app/handlers/shipping"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -31,6 +32,13 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders/{id}", receiptorders.Show)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/receipt-orders", receiptorders.Store)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/receipt-orders/{id}/receive", orderreceipts.Store)
+	route.Middleware(auth.Via(inventory.User)).Get("/shipping-orders", shipping.Index)
+	route.Middleware(auth.Via(inventory.User)).Get("/shipping-orders/{id}", shipping.Show)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/shipping-orders", shipping.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/shipping-orders/print", shipping.Print)
+	route.Middleware(auth.Via(inventory.User)).Get("/pick-lists/{id}", shipping.ShowPickList)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/pick-lists", shipping.StorePickList)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/pick-lists/{id}/complete", shipping.CompletePickList)
 }
 
 // WritesPerIPPerMinute 限制每個訪客 IP 的登入後寫入次數。框架對已登入者依 user ID 計數，
