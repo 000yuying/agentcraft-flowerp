@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"app/support/inventory"
+	"app/support/permissions"
 	orders "app/support/receiptorders"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -96,21 +97,11 @@ func LookupOrder(ctx context.Context, code string) (Order, error) {
 	}
 	return FindOrder(ctx, rows[0].ID)
 }
-func orderOperator(ctx context.Context, actor int64) error {
-	user, err := db.SelectOne[struct{ Role string }](ctx, "select inventory_role as role from users where id=?", actor)
-	if err != nil {
-		return err
-	}
-	if user.Role != "operator" {
-		return ErrReceiptForbidden
-	}
-	return nil
-}
 func CreateReceiptOrder(ctx context.Context, actor int64, key string, input OrderInput) (Order, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return db.TransactionValue(ctx, func(ctx context.Context) (Order, error) {
-		if err := orderOperator(ctx, actor); err != nil {
+		if err := requirePermission(ctx, actor, permissions.Receipts, permissions.Edit, ErrReceiptForbidden); err != nil {
 			return Order{}, err
 		}
 		if len(key) < 8 || len(key) > 128 || strings.TrimSpace(key) != key {
@@ -182,7 +173,7 @@ func ReceiveReceiptOrder(ctx context.Context, actor, id int64, input ReceiveInpu
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return db.TransactionValue(ctx, func(ctx context.Context) (Order, error) {
-		if err := orderOperator(ctx, actor); err != nil {
+		if err := requirePermission(ctx, actor, permissions.Receipts, permissions.Edit, ErrReceiptForbidden); err != nil {
 			return Order{}, err
 		}
 		locked, err := db.Select[struct{ ID int64 }](ctx, "select id from receipt_orders where id=? for update", id)

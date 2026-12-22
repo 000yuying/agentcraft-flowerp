@@ -51,7 +51,7 @@ curl -i http://127.0.0.1:8120/docs
 
 `up -d app` 也會先啟動 postgres，等健康後執行一次性 `migrate --force`，成功才啟動 app；前面的 run 是獨立驗證遷移，重跑已套用的遷移不應重建資料。檢查 migrate 結束碼為 0、app 為 healthy、首頁及 JS／CSS 可載入、`/docs` 與 `/docs/openapi.json` 為 404。同一映像可直接換 command 執行遷移，不需要第二個執行檔。更新版本前先備份，再重建 migrate 服務確保新映像的遷移有執行。
 
-沒有預設帳密；互動建立自己的 operator／viewer 帳號：
+沒有預設帳密；互動建立自己的帳號。第一位能管理成員的人請選 admin 或 manager；升級不會自動產生管理者：
 
 ```sh
 docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm app inventory:create-user

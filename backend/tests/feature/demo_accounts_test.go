@@ -6,6 +6,7 @@ import (
 
 	"app/bootstrap"
 	"app/models"
+	"app/support/permissions"
 	"app/tests"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -30,7 +31,7 @@ func TestDemoAccountsRepeatedUpdates(t *testing.T) {
 	t.Setenv("FLOWERP_DEMO_PASSWORD", password)
 	client := tests.New(t)
 	client.Command("inventory:seed-accounts").AssertSuccessful().AssertOutputMissing(password).AssertErrorOutputMissing(password)
-	_, err := db.Exec(client.Context(), "update users set inventory_role='viewer' where email=?", "operator@test.com")
+	_, err := db.Exec(client.Context(), "update users set inventory_role='viewer',disabled_at=current_timestamp where email=?", "operator@test.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,9 +40,9 @@ func TestDemoAccountsRepeatedUpdates(t *testing.T) {
 	for range 2 {
 		client.Command("inventory:seed-accounts").AssertSuccessful().AssertOutputMissing(password).AssertErrorOutputMissing(password)
 	}
-	for _, role := range []string{"operator", "viewer"} {
+	for _, role := range permissions.Keys() {
 		email := role + "@test.com"
-		client.AssertDatabaseHas("users", db.Values{"email": email, "inventory_role": role})
+		client.AssertDatabaseHas("users", db.Values{"email": email, "inventory_role": role, "disabled_at": nil})
 		rows, err := model.Query[models.User]().WhereEq("email", email).Get(client.Context())
 		if err != nil {
 			t.Fatal(err)

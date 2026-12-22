@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"app/models"
+	"app/support/permissions"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -34,7 +35,7 @@ func Store(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	if len(users) != 1 || !hash.Check(form.Password, users[0].Password) {
+	if len(users) != 1 || !hash.Check(form.Password, users[0].Password) || users[0].DisabledAt != nil {
 		return web.Abortf(401, "invalid_credentials")
 	}
 	tokenBytes := make([]byte, 32)
@@ -48,6 +49,16 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	return web.JSON(map[string]any{"token": token, "expires_at": expires, "user": map[string]any{"id": users[0].ID, "name": users[0].Name, "role": users[0].InventoryRole}}).WithHeader("Cache-Control", "no-store")
+}
+
+// Show 回傳目前登入者與權限；資料來自本次請求剛讀出的帳號，不是登入當時的職位。
+func Show(r *web.Request) *web.Response {
+	user := models.CurrentUser(r)
+	role, _ := permissions.Find(user.InventoryRole)
+	return web.JSON(map[string]any{"data": map[string]any{
+		"user":        map[string]any{"id": user.ID, "name": user.Name, "role": user.InventoryRole, "role_name": role.Name},
+		"permissions": role.Permissions(),
+	}}).WithHeader("Cache-Control", "no-store")
 }
 func Destroy(r *web.Request) *web.Response {
 	sum := sha256.Sum256([]byte(r.BearerToken()))

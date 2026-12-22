@@ -7,9 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"app/actions"
 	"app/bootstrap"
 	"app/database/factories"
 	"app/models"
+	"app/support/permissions"
 	"app/tests"
 	"go.laravel.com/db"
 	"go.laravel.com/hash"
@@ -70,7 +72,8 @@ func TestDemoEndpointShowsAccounts(t *testing.T) {
 	client.GetJSON("/api/demo").AssertOK().AssertHeader("Cache-Control", "no-store").
 		AssertJSONPath("demo", true).AssertJSONPath("reset_minutes", 30).AssertJSONPath("password", password).
 		AssertJSONPath("accounts.0.email", "operator@test.com").AssertJSONPath("accounts.0.role", "operator").
-		AssertJSONPath("accounts.1.email", "viewer@test.com").AssertJSONPath("accounts.1.role", "viewer")
+		AssertJSONPath("accounts.1.email", "viewer@test.com").AssertJSONPath("accounts.1.role", "viewer").
+		AssertJSONCount("accounts", 2)
 }
 
 func TestDemoEndpointOmitsInvalidPassword(t *testing.T) {
@@ -80,6 +83,8 @@ func TestDemoEndpointOmitsInvalidPassword(t *testing.T) {
 
 func TestWritesThrottledPerVisitorIP(t *testing.T) {
 	client := tests.New(t, laraveltest.Env(map[string]string{"TRUSTED_PROXIES": "172.16.0.0/12"}))
+	// 額度每秒回補一次；固定時間，避免機器忙碌時 60 次請求超過一秒而誤判。
+	client.Freeze()
 	password := rand.Text()
 	hashed, err := hash.Make(client.Context(), password)
 	if err != nil {
@@ -121,14 +126,19 @@ func TestDemoResetRebuildsData(t *testing.T) {
 	if _, err := db.Exec(client.Context(), "insert into products(sku,name,stock) values ('VISITOR-1','訪客新增商品',3)"); err != nil {
 		t.Fatal(err)
 	}
+	manager := roleUser(t, client, "manager")
+	if _, err := actions.ChangeMemberRole(client.Context(), manager.ID, visitor.ID, "picker", nil); err != nil {
+		t.Fatal(err)
+	}
 	for range 2 {
-		client.Command("inventory:demo-reset").AssertSuccessful().AssertOutputContains("示範資料已重置：商品 42 筆、入庫單 120 筆、示範帳號 2 個").AssertOutputMissing(password)
+		client.Command("inventory:demo-reset").AssertSuccessful().AssertOutputContains("示範資料已重置：商品 42 筆、入庫單 120 筆、示範帳號 9 個").AssertOutputMissing(password)
 	}
 	client.AssertDatabaseMissing("users", db.Values{"email": visitor.Email})
 	client.AssertDatabaseMissing("products", db.Values{"sku": "VISITOR-1"})
-	client.AssertDatabaseCount("users", 3)
+	client.AssertDatabaseCount("users", 10)
 	client.AssertDatabaseCount("api_tokens", 0)
-	for _, role := range []string{"operator", "viewer"} {
+	client.AssertDatabaseCount("member_changes", 0)
+	for _, role := range permissions.Keys() {
 		rows, err := model.Query[models.User]().WhereEq("email", role+"@test.com").Get(client.Context())
 		if err != nil {
 			t.Fatal(err)
