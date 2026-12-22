@@ -179,11 +179,12 @@ func CreateStocktake(ctx context.Context, actor int64, key string, input Stockta
 		if len(location) == 0 {
 			return Stocktake{}, ErrStocktakeNotFound
 		}
-		found, err := db.SelectOne[struct{ Count int64 }](ctx, "select count(*) as count from products where id = any(?::bigint[])", input.ProductIDs)
+		// 明細依使用者選的順序寫入，外鍵會逐筆鎖商品；先依商品 ID 順序鎖好，避免和點收等同時鎖商品的動作死結。
+		found, err := db.Select[struct{ ID int64 }](ctx, "select id from products where id = any(?::bigint[]) order by id for key share", input.ProductIDs)
 		if err != nil {
 			return Stocktake{}, err
 		}
-		if found.Count != int64(len(input.ProductIDs)) {
+		if len(found) != len(input.ProductIDs) {
 			return Stocktake{}, ErrStocktakeNotFound
 		}
 		now := date.Now(ctx)
