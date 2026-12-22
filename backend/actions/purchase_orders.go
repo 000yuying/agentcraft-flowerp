@@ -122,7 +122,7 @@ func FindPurchaseOrder(ctx context.Context, id int64) (PurchaseOrder, error) {
 	if err := order.FillApprovalReasons(); err != nil {
 		return order, err
 	}
-	order.Lines, err = db.Select[PurchaseLine](ctx, `select l.product_id,p.sku,p.name,l.quantity,l.unit_price,l.quantity*l.unit_price as amount,p.stock,p.reorder_level,(select coalesce(sum(r.expected_quantity),0)::text from receipt_order_lines r join receipt_orders i on i.id=r.order_id where i.status='pending' and r.product_id=p.id) as in_transit from purchase_order_lines l join products p on p.id=l.product_id where l.order_id=? order by l.product_id`, id)
+	order.Lines, err = db.Select[PurchaseLine](ctx, `select l.product_id,p.sku,p.name,l.quantity,l.unit_price,l.quantity*l.unit_price as amount,p.stock,p.reorder_level,(select coalesce(sum(greatest(r.expected_quantity-coalesce(r.received_quantity,0),0)),0)::text from receipt_order_lines r join receipt_orders i on i.id=r.order_id where i.status='pending' and r.product_id=p.id) as in_transit from purchase_order_lines l join products p on p.id=l.product_id where l.order_id=? order by l.product_id`, id)
 	if err != nil {
 		return order, err
 	}

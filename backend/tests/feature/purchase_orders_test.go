@@ -192,6 +192,36 @@ func TestPurchaseOrderDraftWithoutPriceThenSubmitAndApprove(t *testing.T) {
 	f.client.AssertDatabaseHas("products", db.Values{"id": f.products[0], "stock": 18})
 }
 
+// 待點收的入庫單若已收到一部分，在途只計尚未到貨的數量；超收不可變成負數，也不可抵銷其他單據。
+func TestPurchaseOrderInTransitExcludesReceivedQuantity(t *testing.T) {
+	f := newPurchaseFixture(t)
+	ctx := f.client.Context()
+	purchase := f.create("in-transit-purchase", f.input(1, 1))
+	var lines []int64
+	for i, expected := range []int64{10, 5} {
+		order, err := actions.CreateReceiptOrder(ctx, purchase.CreatedBy, fmt.Sprintf("in-transit-receipt-%d", i), actions.OrderInput{SupplierID: f.supplier, Lines: []actions.ExpectedLine{{ProductID: f.products[0], ExpectedQuantity: expected}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		lines = append(lines, order.Lines[0].ID)
+	}
+	check := func(want string) {
+		t.Helper()
+		f.viewer.GetJSON(purchasePath(purchase, "")).AssertOK().AssertJSONPath("data.lines.0.in_transit", want)
+	}
+	check("15")
+	// 分批收貨 API 由 ERP-S043 提供，這裡直接寫入部分已收的狀態。
+	for _, step := range []struct {
+		received int64
+		want     string
+	}{{4, "11"}, {10, "5"}, {12, "5"}} {
+		if _, err := db.Exec(ctx, "update receipt_order_lines set received_quantity=? where id=?", step.received, lines[0]); err != nil {
+			t.Fatal(err)
+		}
+		check(step.want)
+	}
+}
+
 func TestPurchaseOrderRejectEditResubmit(t *testing.T) {
 	f := newPurchaseFixture(t)
 	order := f.submit(f.create("reject-key-001", f.input(40, 165)))

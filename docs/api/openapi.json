@@ -3181,7 +3181,7 @@
           "in_transit": {
             "type": "string",
             "pattern": "^[0-9]+$",
-            "description": "pending 入庫單預計量總和；不含尚未建立入庫單的採購單"
+            "description": "待點收入庫單尚未到貨的數量，部分到貨時只計剩餘；不含尚未建立入庫單的採購單"
           }
         }
       },
