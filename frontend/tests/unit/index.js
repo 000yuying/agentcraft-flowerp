@@ -12,3 +12,4 @@ import './receiving.test.ts';
 import './foundation.test.ts';
 import './overview.test.ts';
 import './network.test.ts';
+import './error-pages.test.ts';
