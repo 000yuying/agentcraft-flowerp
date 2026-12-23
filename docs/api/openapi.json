@@ -1697,7 +1697,7 @@
       },
       "post": {
         "summary": "建立退貨單並回沖庫存",
-        "description": "僅入庫員。建立即完成：退供應商且 reason 非 oversent 的品項扣庫存（不得超過現有庫存，錯誤 return_exceeds_stock）；oversent 未入帳、不動庫存。指定原進貨單時，會扣庫存的歷次累計退貨量不得超過已點收數量（return_exceeds_original）；oversent 不計入也不受此上限。客戶退回 resellable 回沖庫存，packaging_defect、scrap 不動庫存。全部品項在同一交易內處理，任一失敗整張回滾。同操作者同鍵同內容回原單，內容不同回 409。錯誤訊息：invalid_return、late_refund_reason_required（422）；return_exceeds_stock、return_exceeds_original、stock_limit（409）。五秒交易期限。",
+        "description": "僅入庫員。建立即完成：退供應商且 reason 非 oversent 的品項扣庫存（不得超過現有庫存，錯誤 return_exceeds_stock）；oversent 未入帳、不動庫存。指定原進貨單且該品項點收為 item_damaged 時，點收未加入可用庫存，退回也不扣庫存（disposition 為 direct）。指定原進貨單時，oversent 以外的歷次累計退貨量（含未入帳的損壞品）不得超過已點收數量（return_exceeds_original）；oversent 不計入也不受此上限。未指定原進貨單時無法判定是否入帳，一律依 reason 處理。客戶退回 resellable 回沖庫存，packaging_defect、scrap 不動庫存。全部品項在同一交易內處理，任一失敗整張回滾。同操作者同鍵同內容回原單，內容不同回 409。錯誤訊息：invalid_return、late_refund_reason_required（422）；return_exceeds_stock、return_exceeds_original、stock_limit（409）。五秒交易期限。",
         "security": [
           {
             "bearerAuth": []
@@ -2671,7 +2671,7 @@
               "return_to_supplier",
               "scrap"
             ],
-            "description": "由 reason 推得：deducted 已扣庫存；direct 未入帳直接退回（不動庫存）；restock 可再售回儲位並回沖庫存；return_to_supplier 包裝瑕疵轉退供應商、scrap 報廢，兩者都不動庫存。"
+            "description": "由 reason 與原進貨單點收品況推得：deducted 已扣庫存；direct 未入帳直接退回（不動庫存），用於 oversent 及點收為 item_damaged 的品項；restock 可再售回儲位並回沖庫存；return_to_supplier 包裝瑕疵轉退供應商、scrap 報廢，兩者都不動庫存。"
           },
           "location_id": {
             "anyOf": [
@@ -2862,7 +2862,7 @@
       },
       "ReturnInput": {
         "type": "object",
-        "description": "kind=supplier：需 supplier_id，可選 receipt_order_id（須為同供應商、已點收的入庫單，品項須在該單內，累計退貨量不得超過原單已點收數量）；不得帶客戶欄位。kind=customer：需 customer_name，不得帶 supplier_id／receipt_order_id；original_shipped_on 超過 7 天時必須填 late_refund_reason。",
+        "description": "kind=supplier：需 supplier_id，可選 receipt_order_id（須為同供應商、已點收的入庫單，品項須在該單內，oversent 以外的累計退貨量不得超過原單已點收數量；退回點收時已損壞的商品請務必指定，才不會扣到良品庫存）；不得帶客戶欄位。kind=customer：需 customer_name，不得帶 supplier_id／receipt_order_id；original_shipped_on 超過 7 天時必須填 late_refund_reason。",
         "properties": {
           "kind": {
             "type": "string",

@@ -34,7 +34,8 @@ func Number(kind string, now time.Time, id int64) string {
 }
 
 // Disposition 回傳原因對應的庫存處理；原因不屬於該種類時 ok 為 false。
-// 供應商多送尚未入帳，直接退回不動庫存；其餘退供應商都要扣庫存。
+// 供應商多送尚未入帳，直接退回不動庫存；其餘退供應商要扣庫存，
+// 但原進貨單點收為品項損壞者沒有入帳，由建立退貨單時改為直接退回。
 // 客戶退回依檢驗結果決定去向：可再售回儲位、包裝瑕疵轉退供應商、報廢。
 func Disposition(kind, reason string) (string, bool) {
 	switch kind {

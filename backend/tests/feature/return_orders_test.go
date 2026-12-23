@@ -169,6 +169,81 @@ func TestOversentReturnDoesNotConsumeReceivedQuota(t *testing.T) {
 	}
 }
 
+// 點收為品項損壞的商品沒有加入可用庫存，退回時不可再扣到良品。
+func TestDamagedReceiptReturnKeepsGoodStock(t *testing.T) {
+	ctx, actor, supplier, products, location := orderFixture(t)
+	order, err := actions.CreateReceiptOrder(ctx, actor, "return-damaged-fixture", expectedInput(supplier, products))
+	if err != nil {
+		t.Fatal(err)
+	}
+	quantity := int64(5)
+	conditions := map[int64]string{products[0]: "item_damaged", products[1]: "good", products[2]: "box_damaged"}
+	received := actions.ReceiveInput{}
+	for _, l := range order.Lines {
+		received.Lines = append(received.Lines, actions.ReceivedLine{LineID: l.ID, ReceivedQuantity: &quantity, LocationID: location, Condition: conditions[l.ProductID]})
+	}
+	order, err = actions.ReceiveReceiptOrder(ctx, actor, order.ID, received)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f := returnFixtureData{ctx, actor, supplier, products, location, order}
+	line := func(product, quantity int64, reason string) actions.ReturnLineInput {
+		return actions.ReturnLineInput{ProductID: product, Quantity: quantity, Reason: reason}
+	}
+	expect := func(step string, want ...int64) {
+		t.Helper()
+		for i, product := range products {
+			if got := stockOf(t, ctx, product); got != want[i] {
+				t.Fatalf("%s：第 %d 項庫存應為 %d，實際 %d", step, i, want[i], got)
+			}
+		}
+	}
+	expect("點收後", 10, 15, 15)
+	input := supplierReturn(f, line(products[0], 2, "quality_defect"), line(products[1], 2, "quality_defect"), line(products[2], 2, "box_damaged"))
+	first, err := actions.CreateReturnOrder(ctx, actor, "return-damaged-001", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect("只扣已入帳的品項", 10, 13, 13)
+	if l := first.Lines[0]; l.Disposition != "direct" || l.StockDelta != 0 || l.StockAfter != 10 {
+		t.Fatalf("未入帳的損壞品應直接退回：%+v", l)
+	}
+	for _, l := range first.Lines[1:] {
+		if l.Disposition != "deducted" || l.StockDelta != -2 || l.StockAfter != 13 {
+			t.Fatalf("已入帳的品項應照常扣庫存：%+v", l)
+		}
+	}
+	replay, err := actions.CreateReturnOrder(ctx, actor, "return-damaged-001", input)
+	if err != nil || !reflect.DeepEqual(first, replay) {
+		t.Fatalf("重送應回原單：%v", err)
+	}
+	expect("重送後", 10, 13, 13)
+	// 多送不佔損壞品的可退數量；損壞品累計不可超過點收數量。
+	if _, err := actions.CreateReturnOrder(ctx, actor, "return-damaged-002", supplierReturn(f, line(products[0], 9, "oversent"))); err != nil {
+		t.Fatal(err)
+	}
+	for key, lines := range map[string][]actions.ReturnLineInput{
+		"return-damaged-003": {line(products[0], 4, "box_damaged"), line(products[1], 1, "other")},
+		"return-damaged-004": {line(products[0], 3, "other"), line(products[1], 4, "other")},
+	} {
+		if _, err := actions.CreateReturnOrder(ctx, actor, key, supplierReturn(f, lines...)); !errors.Is(err, actions.ErrReturnExceedsOriginal) {
+			t.Fatalf("任一品項累計超過點收數量時整張應拒絕：%v", err)
+		}
+	}
+	expect("被拒絕的單據不動庫存", 10, 13, 13)
+	if _, err := db.Exec(ctx, "update products set stock=0 where id=?", products[0]); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := actions.CreateReturnOrder(ctx, actor, "return-damaged-005", supplierReturn(f, line(products[0], 3, "other"))); err != nil {
+		t.Fatalf("沒有良品庫存時仍可退回損壞品：%v", err)
+	}
+	expect("損壞品退滿", 0, 13, 13)
+	count, err := db.SelectOne[struct{ N int64 }](ctx, "select count(*) as n from return_orders")
+	if err != nil || count.N != 3 {
+		t.Fatalf("被拒絕的單據不應留下資料：%+v %v", count, err)
+	}
+}
+
 func TestSupplierReturnRejectsBadReferences(t *testing.T) {
 	f := returnFixture(t)
 	good := actions.ReturnLineInput{ProductID: f.products[0], Quantity: 1, Reason: "other"}
