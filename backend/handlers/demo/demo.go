@@ -16,8 +16,12 @@ func Show(r *web.Request) *web.Response {
 		Role  string `json:"role"`
 		Label string `json:"label"`
 	}
-	accounts := make([]account, 0, len(services.DemoAccounts))
+	accounts := make([]account, 0, 2)
 	for _, a := range services.DemoAccounts {
+		// 現行前端只認得這兩種角色；其他職位等 ERP-S040 前端完成後再列出。
+		if a.Role != "operator" && a.Role != "viewer" {
+			continue
+		}
 		accounts = append(accounts, account{a.Email(), a.Role, a.Name})
 	}
 	var password *string

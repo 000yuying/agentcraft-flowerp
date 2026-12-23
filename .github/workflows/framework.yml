@@ -19,6 +19,8 @@ jobs:
         working-directory: backend
     env:
       DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+      # 沒有這個設定，多人同時操作的測試會被略過卻仍顯示通過
+      ERP_CONCURRENCY_DATABASE_URL: postgres://postgres@127.0.0.1:5432/flowerp_concurrency?sslmode=disable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -36,5 +38,34 @@ jobs:
       - run: go mod verify
       - run: go run . key:generate
       - run: go run . migrate
-      - run: go test ./...
+      - name: 建立並發測試資料庫
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE flowerp_concurrency'
+          DATABASE_URL="$ERP_CONCURRENCY_DATABASE_URL" go run . migrate
+      - name: 後端測試，不允許略過
+        shell: bash
+        run: |
+          go test -json ./... > "$RUNNER_TEMP/go-test.json" && status=0 || status=$?
+          python3 - "$RUNNER_TEMP/go-test.json" "$status" <<'PY'
+          import collections
+          import json
+          import sys
+          output, result = collections.defaultdict(list), collections.defaultdict(list)
+          for line in open(sys.argv[1], encoding="utf-8"):
+              try:
+                  event = json.loads(line)
+              except ValueError:
+                  print(line, end="")
+                  continue
+              key = (event.get("Package") or event.get("ImportPath"), event.get("Test"))
+              if event["Action"] in ("output", "build-output"):
+                  output[key].append(event["Output"])
+              elif event["Action"] in ("pass", "fail", "skip", "build-fail") and (key[1] or "fail" in event["Action"]):
+                  result[event["Action"]].append(key)
+          for action in ("build-fail", "fail", "skip"):
+              for key in result[action]:
+                  print(f"[{action}] {key[0]} {key[1] or ''}\n{''.join(output[key])}")
+          print(f"通過 {len(result['pass'])} 項，失敗 {len(result['fail'])} 項，略過 {len(result['skip'])} 項")
+          sys.exit(1 if sys.argv[2] != "0" or result["skip"] or not result["pass"] else 0)
+          PY
       - run: go build -o app .

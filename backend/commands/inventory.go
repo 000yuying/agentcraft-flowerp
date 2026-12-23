@@ -1,6 +1,7 @@
 package commands
 
 import (
+	"app/support/permissions"
 	"context"
 	"errors"
 	"flag"
@@ -22,13 +23,13 @@ type CreateInventoryUser struct {
 
 func (p *CreateInventoryUser) Flags(flags *flag.FlagSet) {
 	flags.StringVar(&p.email, "email", "", "帳號電子郵件")
-	flags.StringVar(&p.role, "role", "", "operator 或 viewer")
+	flags.StringVar(&p.role, "role", "", permissions.Describe())
 	flags.BoolVar(&p.passwordStdin, "password-stdin", false, "從標準輸入讀取密碼，避免出現在指令參數")
 }
 
 func (*CreateInventoryUser) Name() string { return "inventory:create-user" }
 func (*CreateInventoryUser) Description() string {
-	return "建立入庫帳號；不提供預設密碼或覆寫既有使用者"
+	return "建立帳號（第一位管理者也由此建立）；不提供預設密碼或覆寫既有使用者"
 }
 func (p *CreateInventoryUser) Run(ctx context.Context, c *console.Console) error {
 	email := p.email
@@ -46,13 +47,13 @@ func (p *CreateInventoryUser) Run(ctx context.Context, c *console.Console) error
 	}
 	role := p.role
 	if role == "" {
-		role, err = c.Ask(ctx, "角色（operator 入庫員／viewer 檢視者）")
+		role, err = c.Ask(ctx, "職位（"+permissions.Describe()+"）")
 	}
 	if err != nil {
 		return err
 	}
-	if role != "operator" && role != "viewer" {
-		return errors.New("角色必須為 operator 或 viewer")
+	if _, ok := permissions.Find(role); !ok {
+		return errors.New("職位必須為下列其中一個代碼：" + permissions.Describe())
 	}
 	var password string
 	if p.passwordStdin {
