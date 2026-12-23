@@ -168,3 +168,48 @@ func TestDemoResetClearsScraps(t *testing.T) {
 	client.Command("inventory:demo-reset").AssertSuccessful()
 	client.AssertDatabaseCount("stock_scraps", 0)
 }
+
+func TestScrapNumberStaysUniqueBeyondSixDigits(t *testing.T) {
+	client, actor, product := scrapFixture(t, "operator", 10)
+	ctx := client.Context()
+	want := map[int64]string{123: "SC-000123", 100000: "SC-100000", 999999: "SC-999999", 1000000: "SC-1000000", 9223372036854775806: "SC-9223372036854775806"}
+	for id := range want {
+		if _, err := db.Exec(ctx, "insert into stock_scraps(id,user_id,product_id,quantity,reason,stock_after,idempotency_key) values (?,?,?,1,'expired',10,?)", id, actor, product, "scrap-number-"+strconv.FormatInt(id, 10)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, number := range want {
+		scrap, err := actions.FindScrap(ctx, id)
+		if err != nil || scrap.Number != number {
+			t.Errorf("id %d 的單號應為 %s，實際 %s（%v）", id, number, scrap.Number, err)
+		}
+	}
+	list := scrapBrowser(t, client, actor, "scrap-number-list").GetJSON("/api/scraps").AssertOK().JSON[struct {
+		Data []actions.Scrap `json:"data"`
+	}]()
+	if len(list.Data) != len(want) {
+		t.Fatalf("列表應有 %d 筆，實際 %d 筆", len(want), len(list.Data))
+	}
+	for _, scrap := range list.Data {
+		if scrap.Number != want[scrap.ID] {
+			t.Errorf("列表 id %d 的單號應為 %s，實際 %s", scrap.ID, want[scrap.ID], scrap.Number)
+		}
+	}
+}
+
+func TestScrapRegisteredPastSixDigitsKeepsFullNumber(t *testing.T) {
+	client, actor, product := scrapFixture(t, "operator", 10)
+	ctx := client.Context()
+	if _, err := db.Exec(ctx, "alter table stock_scraps alter column id restart with 1000000"); err != nil {
+		t.Fatal(err)
+	}
+	in := actions.ScrapInput{ProductID: product, Quantity: 1, Reason: "expired"}
+	first, err := actions.RegisterScrap(ctx, actor, "scrap-key-million", in)
+	if err != nil || first.Number != "SC-1000000" {
+		t.Fatalf("登記後的單號應完整保留：%s（%v）", first.Number, err)
+	}
+	replay, err := actions.RegisterScrap(ctx, actor, "scrap-key-million", in)
+	if err != nil || replay.Number != first.Number {
+		t.Fatalf("重送應回相同單號：%s（%v）", replay.Number, err)
+	}
+}

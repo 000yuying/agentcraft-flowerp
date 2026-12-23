@@ -40,7 +40,8 @@ type Scrap struct {
 	CreatedAt   time.Time `json:"created_at"`
 }
 
-const ScrapSelect = "select s.id,'SC-'||lpad(s.id::text,6,'0') as number,s.user_id,s.product_id,p.sku as product_sku,p.name as product_name,s.quantity,s.reason,s.note,s.stock_after,s.created_at from stock_scraps s join products p on p.id=s.product_id"
+// ScrapSelect 的單號不足六位才補零；lpad 會截斷較長的字串，長度須取六與實際位數的較大值。
+const ScrapSelect = "select s.id,'SC-'||lpad(s.id::text,greatest(6,length(s.id::text)),'0') as number,s.user_id,s.product_id,p.sku as product_sku,p.name as product_name,s.quantity,s.reason,s.note,s.stock_after,s.created_at from stock_scraps s join products p on p.id=s.product_id"
 
 // RegisterScrap 在同一交易內扣庫存並寫報廢單。扣庫存時機（登記當下）待本人確認。
 func RegisterScrap(ctx context.Context, actor int64, key string, in ScrapInput) (Scrap, error) {
