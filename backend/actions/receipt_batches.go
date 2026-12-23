@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"app/support/inventory"
+	"app/support/permissions"
 	orders "app/support/receiptorders"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -111,7 +112,7 @@ func ReceiveBatch(ctx context.Context, actor, id int64, key string, input Receiv
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return db.TransactionValue(ctx, func(ctx context.Context) (ReceiptBatch, error) {
-		if err := orderOperator(ctx, actor); err != nil {
+		if err := requirePermission(ctx, actor, permissions.Receipts, permissions.Edit, ErrReceiptForbidden); err != nil {
 			return ReceiptBatch{}, err
 		}
 		if len(key) < 8 || len(key) > 128 || strings.TrimSpace(key) != key {

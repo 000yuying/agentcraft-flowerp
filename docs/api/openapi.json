@@ -60,14 +60,25 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
-        "description": "不接收請求主體；依 id 排序，最多回傳 100 筆商品。viewer 亦可查詢。",
+        "description": "不接收請求主體；依 id 排序，最多回傳 100 筆商品。需要 inventory.view 權限。",
         "security": [
           {
             "bearerAuth": []
           }
-        ]
+        ],
+        "x-required-permission": "inventory.view"
       }
     },
     "/api/receipts": {
@@ -210,7 +221,8 @@
           {
             "bearerAuth": []
           }
-        ]
+        ],
+        "x-required-permission": "receipts.edit"
       }
     },
     "/api/session": {
@@ -280,7 +292,7 @@
                           "type": "string"
                         },
                         "role": {
-                          "type": "string"
+                          "$ref": "#/components/schemas/RoleKey"
                         }
                       }
                     }
@@ -299,7 +311,7 @@
             }
           },
           "401": {
-            "description": "帳密錯誤",
+            "description": "帳密錯誤、帳號已停用或在登入途中被停用；回應皆相同（invalid_credentials）",
             "content": {
               "application/json": {
                 "schema": {
@@ -426,6 +438,100 @@
             "bearerAuth": []
           }
         ]
+      },
+      "get": {
+        "summary": "查詢自己的職位與權限",
+        "description": "只要登入即可，不需其他權限。每次都讀資料庫現況；職位調整後，既有登入的下一次請求就會看到新權限。畫面依此顯示功能，實際授權仍由各 API 檢查。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "required": [
+                        "user",
+                        "permissions"
+                      ],
+                      "properties": {
+                        "user": {
+                          "type": "object",
+                          "required": [
+                            "id",
+                            "name",
+                            "role",
+                            "role_name"
+                          ],
+                          "properties": {
+                            "id": {
+                              "type": "integer",
+                              "format": "int64"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "role": {
+                              "$ref": "#/components/schemas/RoleKey"
+                            },
+                            "role_name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "permissions": {
+                          "type": "array",
+                          "items": {
+                            "$ref": "#/components/schemas/PermissionName"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止快取"
+              }
+            }
+          },
+          "401": {
+            "description": "未登入、憑證無效或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/version": {
@@ -615,8 +721,19 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-required-permission": "dashboard.view"
       }
     },
     "/api/suppliers": {
@@ -710,8 +827,19 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-required-permission": "suppliers.view"
       },
       "post": {
         "summary": "新增供應商",
@@ -743,6 +871,7 @@
             }
           }
         },
+        "x-required-permission": "suppliers.edit",
         "responses": {
           "200": {
             "description": "成功",
@@ -783,7 +912,7 @@
             }
           },
           "403": {
-            "description": "沒有維護權限（supplier_forbidden）",
+            "description": "目前職位沒有這項權限（supplier_forbidden）",
             "content": {
               "application/json": {
                 "schema": {
@@ -895,8 +1024,19 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
-        }
+        },
+        "x-required-permission": "inventory.view"
       }
     },
     "/api/receipt-orders": {
@@ -986,6 +1126,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -1056,7 +1206,8 @@
               "default": "newest"
             }
           }
-        ]
+        ],
+        "x-required-permission": "receipts.view"
       },
       "post": {
         "summary": "建立預計入庫單",
@@ -1198,7 +1349,8 @@
               }
             }
           }
-        }
+        },
+        "x-required-permission": "receipts.edit"
       }
     },
     "/api/receipt-orders/lookup": {
@@ -1278,6 +1430,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -1291,7 +1453,8 @@
               "maxLength": 256
             }
           }
-        ]
+        ],
+        "x-required-permission": "receipts.view"
       }
     },
     "/api/receipt-orders/{id}": {
@@ -1351,6 +1514,16 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
         "parameters": [
@@ -1363,7 +1536,8 @@
               "minimum": 1
             }
           }
-        ]
+        ],
+        "x-required-permission": "receipts.view"
       }
     },
     "/api/receipt-orders/{id}/receive": {
@@ -1505,13 +1679,14 @@
               }
             }
           }
-        }
+        },
+        "x-required-permission": "receipts.edit"
       }
     },
     "/api/demo": {
       "get": {
         "summary": "查詢公開示範站資訊",
-        "description": "不需登入。僅在 FLOWERP_DEMO_MODE=true 時回傳兩組示範帳號、示範密碼與重置間隔（FLOWERP_DEMO_RESET_MINUTES，只用於顯示）；示範密碼未設定或不合格時 password 為 null。示範模式關閉時回 404，回應不含任何密碼。回應帶 Cache-Control: no-store。",
+        "description": "不需登入。僅在 FLOWERP_DEMO_MODE=true 時回傳兩組示範帳號（operator、viewer；其他職位的示範帳號已建立，等前端支援後再列出）、示範密碼與重置間隔（FLOWERP_DEMO_RESET_MINUTES，只用於顯示）；示範密碼未設定或不合格時 password 為 null。示範模式關閉時回 404，回應不含任何密碼。回應帶 Cache-Control: no-store。",
         "security": [],
         "responses": {
           "200": {
@@ -1661,9 +1836,19 @@
                 }
               }
             }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           }
         },
-        "description": "唯讀；operator、viewer 皆可查詢。低庫存＝stock <= reorder_level（含 0＝0）；在途＝所有 pending 入庫單 expected_quantity 總和，received 不計，不設日期窗口；建議補貨＝max(reorder_level − stock − 在途, 0)。依商品 id 遞增分頁，回傳商品及其預設供應商識別供前端勾選，本 API 不建立採購草稿。資料不變時重複 GET 一致，不需 Idempotency-Key；點收或其他異動後需重新查詢，結果不是預留或採購承諾。分頁總數與資料為各自查詢，併行異動時可能有短暫差異。Cache-Control: no-store。",
+        "description": "唯讀；需要 inventory.view 權限。低庫存＝stock <= reorder_level（含 0＝0）；在途＝所有 pending 入庫單 expected_quantity 總和，received 不計，不設日期窗口；建議補貨＝max(reorder_level − stock − 在途, 0)。依商品 id 遞增分頁，回傳商品及其預設供應商識別供前端勾選，本 API 不建立採購草稿。資料不變時重複 GET 一致，不需 Idempotency-Key；點收或其他異動後需重新查詢，結果不是預留或採購承諾。分頁總數與資料為各自查詢，併行異動時可能有短暫差異。Cache-Control: no-store。",
         "security": [
           {
             "bearerAuth": []
@@ -1705,18 +1890,20 @@
             },
             "description": "空字串沿用預設值。"
           }
-        ]
+        ],
+        "x-required-permission": "inventory.view"
       }
     },
     "/api/purchase-orders": {
       "get": {
         "summary": "取得採購單列表",
-        "description": "operator 與 viewer 皆可查詢。status=pending_approval 依送審時間由舊到新，其餘依 id 由新到舊。counts 為全部狀態筆數。",
+        "description": "status=pending_approval 依送審時間由舊到新，其餘依 id 由新到舊。counts 為全部狀態筆數。",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "x-required-permission": "purchase_orders.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -1805,6 +1992,16 @@
               }
             }
           },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "欄位、品項或數量不合法",
             "content": {
@@ -1864,12 +2061,13 @@
       },
       "post": {
         "summary": "建立採購單草稿",
-        "description": "僅 operator。同操作者同鍵同內容回原單（回傳目前狀態），內容不同回 409 idempotency_conflict。",
+        "description": "同操作者同鍵同內容回原單（回傳目前狀態），內容不同回 409 idempotency_conflict。",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "x-required-permission": "purchase_orders.edit",
         "responses": {
           "200": {
             "description": "成功",
@@ -1910,7 +2108,7 @@
             }
           },
           "403": {
-            "description": "purchase_forbidden：不是 operator",
+            "description": "目前職位沒有這項權限（purchase_forbidden）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2004,6 +2202,7 @@
             "bearerAuth": []
           }
         ],
+        "x-required-permission": "purchase_orders.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -2025,6 +2224,16 @@
           },
           "401": {
             "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2068,12 +2277,13 @@
       },
       "put": {
         "summary": "更新採購單",
-        "description": "僅建立人（operator），狀態須為 draft 或 rejected；整筆取代品項，revision 加一。回應遺失時以舊 revision 重送會回 409，請重新讀取。",
+        "description": "僅建立人，狀態須為 draft 或 rejected；整筆取代品項，revision 加一。回應遺失時以舊 revision 重送會回 409，請重新讀取。",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "x-required-permission": "purchase_orders.edit",
         "responses": {
           "200": {
             "description": "成功",
@@ -2200,12 +2410,13 @@
     "/api/purchase-orders/{id}/submission": {
       "post": {
         "summary": "送出核准",
-        "description": "僅建立人（operator），狀態 draft 或 rejected 且所有品項已填單價；狀態改為 pending_approval、revision 加一。以同一 revision 重送回原單。",
+        "description": "僅建立人，狀態 draft 或 rejected 且所有品項已填單價；狀態改為 pending_approval、revision 加一。以同一 revision 重送回原單。",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "x-required-permission": "purchase_orders.edit",
         "responses": {
           "200": {
             "description": "成功",
@@ -2332,12 +2543,13 @@
     "/api/purchase-orders/{id}/approval": {
       "post": {
         "summary": "核准採購單",
-        "description": "需有採購核准上限且不是建立人；含稅總計不得超過上限。同一核准人以同一 revision 重送回原單。不會寄送供應商，也不建立入庫單。",
+        "description": "不能核准自己建立的單；含稅總計不得超過職位的核准上限（見 GET /api/roles）。同一核准人以同一 revision 重送回原單。不會寄送供應商，也不建立入庫單。",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "x-required-permission": "purchase_orders.approve",
         "responses": {
           "200": {
             "description": "成功",
@@ -2454,12 +2666,13 @@
     "/api/purchase-orders/{id}/rejection": {
       "post": {
         "summary": "退回採購單",
-        "description": "需有採購核准權限且不是建立人（不受金額上限限制）。原因必填；建立人可修改後重新送審。",
+        "description": "不能退回自己建立的單；不受金額上限限制。原因必填；建立人可修改後重新送審。",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "x-required-permission": "purchase_orders.approve",
         "responses": {
           "200": {
             "description": "成功",
@@ -2624,6 +2837,7 @@
             }
           }
         ],
+        "x-required-permission": "suppliers.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -2648,6 +2862,16 @@
           },
           "401": {
             "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2698,6 +2922,7 @@
             }
           }
         ],
+        "x-required-permission": "suppliers.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -2719,6 +2944,16 @@
           },
           "401": {
             "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2778,6 +3013,7 @@
             }
           }
         },
+        "x-required-permission": "suppliers.edit",
         "responses": {
           "200": {
             "description": "成功",
@@ -2818,7 +3054,7 @@
             }
           },
           "403": {
-            "description": "沒有維護權限（supplier_forbidden）",
+            "description": "目前職位沒有這項權限（supplier_forbidden）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2889,6 +3125,7 @@
             "bearerAuth": []
           }
         ],
+        "x-required-permission": "receipts.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -2913,6 +3150,16 @@
           },
           "401": {
             "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2956,12 +3203,13 @@
       },
       "post": {
         "summary": "點收一批到貨",
-        "description": "僅入庫員。每批是獨立且不可修改的紀錄；同操作者同鍵同內容回原批次結果，內容或單據不同回 409。良品與外箱破損增加可用庫存，品項損壞計入已收但不增加可用庫存。累計不可超過預期數量，超收回 409；全部品項收齊時單據自動收完，未收齊維持部分到貨。批次、庫存、流水與累計在同一交易，期限五秒。",
+        "description": "每批是獨立且不可修改的紀錄；同操作者同鍵同內容回原批次結果，內容或單據不同回 409。良品與外箱破損增加可用庫存，品項損壞計入已收但不增加可用庫存。累計不可超過預期數量，超收回 409；全部品項收齊時單據自動收完，未收齊維持部分到貨。批次、庫存、流水與累計在同一交易，期限五秒。",
         "security": [
           {
             "bearerAuth": []
           }
         ],
+        "x-required-permission": "receipts.edit",
         "responses": {
           "200": {
             "description": "成功",
@@ -3002,7 +3250,7 @@
             }
           },
           "403": {
-            "description": "此帳號只能檢視",
+            "description": "目前職位沒有這項權限（receipt_forbidden）",
             "content": {
               "application/json": {
                 "schema": {
@@ -3100,6 +3348,554 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReceiptBatchInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/roles": {
+      "get": {
+        "summary": "職位與權限表",
+        "description": "職位與權限由系統固定定義，本版不能自訂。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-permission": "members.view",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Role"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止快取"
+              }
+            }
+          },
+          "401": {
+            "description": "未登入、憑證無效或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/members": {
+      "get": {
+        "summary": "查詢成員",
+        "description": "依帳號 id 遞增分頁，包含已停用的帳號。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-permission": "members.view",
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "description": "省略或空字串不篩選。",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "",
+                "manager",
+                "purchaser",
+                "receiver",
+                "picker",
+                "shipper",
+                "accountant",
+                "admin",
+                "operator",
+                "viewer"
+              ]
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
+            },
+            "description": "空字串沿用預設值。"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            },
+            "description": "空字串沿用預設值。"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功；空結果 data 為 []",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Member"
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ],
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "per_page": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止快取"
+              }
+            }
+          },
+          "401": {
+            "description": "未登入、憑證無效或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢參數格式或範圍無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/members/{id}/role": {
+      "put": {
+        "summary": "調整成員職位",
+        "description": "既有登入的下一次請求就套用新職位。不能調整自己；至少保留一位啟用中、可管理成員的人。所有調整依序執行，並記錄誰、何時、調整前後。送出與現況相同的值會成功但不留紀錄，因此可安全重送，不需 Idempotency-Key。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-permission": "members.edit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "role"
+                ],
+                "properties": {
+                  "role": {
+                    "$ref": "#/components/schemas/RoleKey"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "調整後的成員",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Member"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止快取"
+              }
+            }
+          },
+          "400": {
+            "description": "請求格式無法解析",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入、憑證無效或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied：沒有權限；member_self_change：不能調整自己；demo_account_protected：公開示範站的共用帳號不可調整",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到成員（member_not_found）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "會失去最後一位管理者（last_manager）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求超過框架大小限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "職位或狀態不正確（invalid_member）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求（依解析後的真實 IP 計數，不依帳號）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/members/{id}/status": {
+      "put": {
+        "summary": "停用或恢復帳號",
+        "description": "停用會立即撤銷該帳號所有登入，包含同時進行中的登入；恢復後需重新登入。不能調整自己；至少保留一位啟用中、可管理成員的人。所有調整依序執行，並記錄誰、何時、調整前後。送出與現況相同的值會成功但不留紀錄，因此可安全重送，不需 Idempotency-Key。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-required-permission": "members.edit",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "status"
+                ],
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "active",
+                      "disabled"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "調整後的成員",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Member"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "Cache-Control": {
+                "schema": {
+                  "type": "string",
+                  "const": "no-store"
+                },
+                "description": "禁止快取"
+              }
+            }
+          },
+          "400": {
+            "description": "請求格式無法解析",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入、憑證無效或帳號已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "permission_denied：沒有權限；member_self_change：不能調整自己；demo_account_protected：公開示範站的共用帳號不可調整",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到成員（member_not_found）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "會失去最後一位管理者（last_manager）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求超過框架大小限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "職位或狀態不正確（invalid_member）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求（依解析後的真實 IP 計數，不依帳號）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
           }
@@ -4841,6 +5637,104 @@
         "required": [
           "lines"
         ]
+      },
+      "RoleKey": {
+        "type": "string",
+        "enum": [
+          "manager",
+          "purchaser",
+          "receiver",
+          "picker",
+          "shipper",
+          "accountant",
+          "admin",
+          "operator",
+          "viewer"
+        ],
+        "description": "manager 倉管主任、purchaser 採購、receiver 收貨員、picker 揀貨員、shipper 出貨員、accountant 會計、admin 系統管理員；operator 入庫員、viewer 檢視者為既有角色。"
+      },
+      "PermissionName": {
+        "type": "string",
+        "pattern": "^[a-z_]+\\.(view|edit|approve|void|export)$",
+        "description": "「功能.動作」；沒有列出就是沒有權限。"
+      },
+      "Role": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "note",
+          "member_count",
+          "purchase_approval_limit",
+          "permissions"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/RoleKey"
+          },
+          "name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "member_count": {
+            "type": "integer",
+            "format": "int64",
+            "description": "未停用的人數"
+          },
+          "purchase_approval_limit": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]+$",
+            "description": "採購核准上限（新臺幣元）；null 代表不能核准。採購單 API 尚未合併，目前只供顯示。"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionName"
+            }
+          }
+        }
+      },
+      "Member": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "email",
+          "role",
+          "role_name",
+          "status"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "$ref": "#/components/schemas/RoleKey"
+          },
+          "role_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "disabled"
+            ]
+          }
+        }
       }
     }
   }

@@ -36,10 +36,10 @@ func TestOpenAPISupplierContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	for operation, statuses := range map[string]string{
-		"get /api/suppliers":         "200 401 422 500",
+		"get /api/suppliers":         "200 401 403 422 500",
 		"post /api/suppliers":        "200 400 401 403 404 409 422 429 500",
-		"get /api/suppliers/similar": "200 401 422 500",
-		"get /api/suppliers/{id}":    "200 401 404 500",
+		"get /api/suppliers/similar": "200 401 403 422 500",
+		"get /api/suppliers/{id}":    "200 401 403 404 500",
 		"put /api/suppliers/{id}":    "200 400 401 403 404 409 422 429 500",
 	} {
 		method, path, _ := strings.Cut(operation, " ")

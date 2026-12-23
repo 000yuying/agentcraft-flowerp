@@ -27,14 +27,14 @@ func newPurchaseFixture(t *testing.T) purchaseFixture {
 	t.Helper()
 	client := tests.New(t)
 	ctx := client.Context()
-	as := func(role string, ceiling any) *laraveltest.Client {
+	as := func(role string) *laraveltest.Client {
 		user := client.Create(factories.User)
-		if _, err := db.Exec(ctx, "update users set inventory_role=?,purchase_approval_limit=? where id=?", role, ceiling, user.ID); err != nil {
+		if _, err := db.Exec(ctx, "update users set inventory_role=? where id=?", role, user.ID); err != nil {
 			t.Fatal(err)
 		}
 		return client.ActingAs(&user)
 	}
-	f := purchaseFixture{client: client, creator: as("operator", nil), approver: as("viewer", 100000), viewer: as("viewer", nil), other: as("operator", nil)}
+	f := purchaseFixture{client: client, creator: as("operator"), approver: as("manager"), viewer: as("viewer"), other: as("operator")}
 	supplier, err := db.SelectOne[struct{ ID int64 }](ctx, "insert into suppliers(code,name) values ('PO-SUP','採購供應商') returning id")
 	if err != nil {
 		t.Fatal(err)
@@ -96,8 +96,8 @@ func TestPurchaseOrderAuthenticationAndPermissions(t *testing.T) {
 			browser.PostJSON(purchasePath(order, action), decision).AssertStatus(403).AssertJSONPath("message", "approval_forbidden")
 		}
 	}
-	// 即使建立人本身有核准上限，也不能核准或退回自己的單。
-	if _, err := db.Exec(f.client.Context(), "update users set purchase_approval_limit=100000 where id=(select created_by from purchase_orders where id=?)", order.ID); err != nil {
+	// 即使建立人本身有核准權限，也不能核准或退回自己的單。
+	if _, err := db.Exec(f.client.Context(), "update users set inventory_role='manager' where id=(select created_by from purchase_orders where id=?)", order.ID); err != nil {
 		t.Fatal(err)
 	}
 	for _, action := range []string{"approval", "rejection"} {

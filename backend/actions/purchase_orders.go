@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"app/support/inventory"
+	"app/support/permissions"
 	purchases "app/support/purchaseorders"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -132,7 +133,7 @@ func FindPurchaseOrder(ctx context.Context, id int64) (PurchaseOrder, error) {
 
 func CreatePurchaseOrder(ctx context.Context, actor int64, key string, input PurchaseOrderInput) (PurchaseOrder, error) {
 	return purchaseTransaction(ctx, func(ctx context.Context) (PurchaseOrder, error) {
-		if err := purchaseEditor(ctx, actor); err != nil {
+		if err := requirePermission(ctx, actor, permissions.PurchaseOrders, permissions.Edit, ErrPurchaseForbidden); err != nil {
 			return PurchaseOrder{}, err
 		}
 		if len(key) < 8 || len(key) > 128 || strings.TrimSpace(key) != key {
@@ -185,7 +186,7 @@ func CreatePurchaseOrder(ctx context.Context, actor int64, key string, input Pur
 
 func UpdatePurchaseOrder(ctx context.Context, actor, id int64, input PurchaseOrderUpdate) (PurchaseOrder, error) {
 	return purchaseTransaction(ctx, func(ctx context.Context) (PurchaseOrder, error) {
-		if err := purchaseEditor(ctx, actor); err != nil {
+		if err := requirePermission(ctx, actor, permissions.PurchaseOrders, permissions.Edit, ErrPurchaseForbidden); err != nil {
 			return PurchaseOrder{}, err
 		}
 		if err := validatePurchaseInput(input.PurchaseOrderInput); err != nil {
@@ -222,7 +223,7 @@ func UpdatePurchaseOrder(ctx context.Context, actor, id int64, input PurchaseOrd
 
 func SubmitPurchaseOrder(ctx context.Context, actor, id, revision int64) (PurchaseOrder, error) {
 	return purchaseTransaction(ctx, func(ctx context.Context) (PurchaseOrder, error) {
-		if err := purchaseEditor(ctx, actor); err != nil {
+		if err := requirePermission(ctx, actor, permissions.PurchaseOrders, permissions.Edit, ErrPurchaseForbidden); err != nil {
 			return PurchaseOrder{}, err
 		}
 		order, err := lockPurchaseOrder(ctx, id)
@@ -268,11 +269,11 @@ func RejectPurchaseOrder(ctx context.Context, actor, id int64, input PurchaseDec
 
 func decidePurchaseOrder(ctx context.Context, actor, id int64, status string, input PurchaseDecision) (PurchaseOrder, error) {
 	return purchaseTransaction(ctx, func(ctx context.Context) (PurchaseOrder, error) {
-		approver, err := db.SelectOne[struct{ Ceiling *int64 }](ctx, "select purchase_approval_limit as ceiling from users where id=?", actor)
+		approver, err := currentRole(ctx, actor)
 		if err != nil {
 			return PurchaseOrder{}, err
 		}
-		if approver.Ceiling == nil {
+		if !permissions.Allows(approver.Key, permissions.PurchaseOrders, permissions.Approve) || approver.PurchaseApprovalLimit == nil {
 			return PurchaseOrder{}, ErrApprovalForbidden
 		}
 		locked, err := lockPurchaseOrder(ctx, id)
@@ -303,7 +304,7 @@ func decidePurchaseOrder(ctx context.Context, actor, id int64, status string, in
 			if err != nil {
 				return PurchaseOrder{}, fmt.Errorf("parse purchase order total: %w", err)
 			}
-			if total > *approver.Ceiling {
+			if total > *approver.PurchaseApprovalLimit {
 				return PurchaseOrder{}, ErrApprovalLimit
 			}
 		}
@@ -321,14 +322,6 @@ func purchaseTransaction(ctx context.Context, run func(context.Context) (Purchas
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return db.TransactionValue(ctx, run)
-}
-
-func purchaseEditor(ctx context.Context, actor int64) error {
-	err := orderOperator(ctx, actor)
-	if errors.Is(err, ErrReceiptForbidden) {
-		return ErrPurchaseForbidden
-	}
-	return err
 }
 
 type lockedPurchase struct {

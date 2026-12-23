@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"app/support/permissions"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
 )
@@ -176,10 +177,7 @@ func supplierTransaction(ctx context.Context, actor int64, run func(context.Cont
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return db.TransactionValue(ctx, func(ctx context.Context) (SupplierDetail, error) {
-		if err := orderOperator(ctx, actor); err != nil {
-			if errors.Is(err, ErrReceiptForbidden) {
-				err = ErrSupplierForbidden
-			}
+		if err := requirePermission(ctx, actor, permissions.Suppliers, permissions.Edit, ErrSupplierForbidden); err != nil {
 			return SupplierDetail{}, err
 		}
 		return run(ctx)

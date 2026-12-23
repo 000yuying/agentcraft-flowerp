@@ -36,9 +36,9 @@ func TestOpenAPIPurchaseOrderContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	for operation, statuses := range map[string]string{
-		"get /api/purchase-orders":                  "200 401 422 500",
+		"get /api/purchase-orders":                  "200 401 403 422 500",
 		"post /api/purchase-orders":                 "200 400 401 403 404 409 422 429 500",
-		"get /api/purchase-orders/{id}":             "200 401 404 500",
+		"get /api/purchase-orders/{id}":             "200 401 403 404 500",
 		"put /api/purchase-orders/{id}":             "200 400 401 403 404 409 422 429 500",
 		"post /api/purchase-orders/{id}/submission": "200 400 401 403 404 409 422 429 500",
 		"post /api/purchase-orders/{id}/approval":   "200 400 401 403 404 409 429 500",
