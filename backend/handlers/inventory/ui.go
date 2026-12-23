@@ -6,7 +6,7 @@ import (
 	"regexp"
 )
 
-var assetName = regexp.MustCompile(`^[A-Za-z0-9_-]+\.(js|css)$`)
+var assetName = regexp.MustCompile(`^[A-Za-z0-9_-]+\.(js|css|woff2)$`)
 
 // photoName 只接受商品照片的檔名（小寫英數與連字號加 .webp），
 // 不含斜線或點點，因此無法跳出 dist/products，也不提供目錄列表。
