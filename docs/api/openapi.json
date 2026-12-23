@@ -1369,7 +1369,7 @@
     "/api/receipt-orders/{id}/receive": {
       "post": {
         "summary": "依實際數量點收並確認入庫",
-        "description": "僅入庫員；鎖單後依商品 id 鎖庫存；同內容重送回原結果，不同內容回 409。良品與外箱破損增加可用庫存，品項損壞不增加；零件數不寫流水。全部成功才提交，交易期限五秒。",
+        "description": "僅入庫員；鎖單後依商品 id 鎖庫存；同內容重送回原結果，不同內容回 409。良品與外箱破損增加可用庫存，品項損壞不增加；零件數不寫流水。全部成功才提交，交易期限五秒。 本端點會直接收完整張單；已用分批收貨的單據回 409，請改用 /batches。",
         "security": [
           {
             "bearerAuth": []
@@ -1435,7 +1435,7 @@
             }
           },
           "409": {
-            "description": "原內容衝突、供應商單號不唯一或庫存溢位",
+            "description": "原內容衝突、單據已分批收貨或庫存溢位",
             "content": {
               "application/json": {
                 "schema": {
@@ -2879,6 +2879,232 @@
           }
         }
       }
+    },
+    "/api/receipt-orders/{id}/batches": {
+      "get": {
+        "summary": "取得各批收貨紀錄",
+        "description": "依批次順序列出；尚未收貨為空陣列。整張一次點收及導入前已收完的舊單視為第 1 批。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReceiptBatch"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到指定資料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ]
+      },
+      "post": {
+        "summary": "點收一批到貨",
+        "description": "僅入庫員。每批是獨立且不可修改的紀錄；同操作者同鍵同內容回原批次結果，內容或單據不同回 409。良品與外箱破損增加可用庫存，品項損壞計入已收但不增加可用庫存。累計不可超過預期數量，超收回 409；全部品項收齊時單據自動收完，未收齊維持部分到貨。批次、庫存、流水與累計在同一交易，期限五秒。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReceiptBatch"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求格式無法解析",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "此帳號只能檢視",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到指定資料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "冪等鍵內容衝突、超過剩餘應到量、單據已收完或庫存溢位",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求超過框架大小限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "欄位、品項或數量不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求（依解析後的真實 IP 計數，不依帳號）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            },
+            "description": "8～128 位元組，前後不得含空白；每批一把鍵，重試時保留原鍵。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiptBatchInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3164,7 +3390,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "累計已收數量，含品項損壞；尚未收過為 null。"
           },
           "location_id": {
             "anyOf": [
@@ -3175,7 +3402,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "最近一批的值；各批明細請查 /api/receipt-orders/{id}/batches。"
           },
           "location_code": {
             "type": "string"
@@ -3193,7 +3421,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "最近一批的值；各批明細請查 /api/receipt-orders/{id}/batches。"
           },
           "stock_after": {
             "anyOf": [
@@ -3204,7 +3433,13 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "最近一批的值；各批明細請查 /api/receipt-orders/{id}/batches。"
+          },
+          "remaining_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "尚待到貨數量；單據已收完（含整張短收後確認）為 0。"
           }
         },
         "required": [
@@ -3218,7 +3453,8 @@
           "location_id",
           "location_code",
           "condition",
-          "stock_after"
+          "stock_after",
+          "remaining_quantity"
         ]
       },
       "Order": {
@@ -3277,13 +3513,28 @@
           },
           "received_quantity": {
             "type": "string",
-            "pattern": "^[0-9]+$"
+            "pattern": "^[0-9]+$",
+            "description": "累計已收數量，含品項損壞。"
           },
           "lines": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/OrderLine"
             }
+          },
+          "receipt_status": {
+            "type": "string",
+            "enum": [
+              "not_received",
+              "partial",
+              "received"
+            ],
+            "description": "收貨進度：未收、部分到貨、已收完。status 維持 pending／received 供既有畫面使用，部分到貨時 status 仍為 pending。"
+          },
+          "remaining_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "各品項尚待到貨數量合計；單據已收完（含整張短收後確認）為 0。"
           }
         },
         "required": [
@@ -3298,7 +3549,9 @@
           "received_at",
           "line_count",
           "expected_quantity",
-          "received_quantity"
+          "received_quantity",
+          "receipt_status",
+          "remaining_quantity"
         ]
       },
       "Counts": {
@@ -3618,7 +3871,7 @@
           "in_transit": {
             "type": "string",
             "pattern": "^[0-9]+$",
-            "description": "非負精確整數十進位字串，不限 int64。"
+            "description": "非負精確整數十進位字串，不限 int64。待點收單據尚未到貨的數量，部分到貨時只計剩餘。"
           },
           "suggested_quantity": {
             "type": "string",
@@ -4357,6 +4610,236 @@
           "status",
           "similar_name",
           "same_tax_id"
+        ]
+      },
+      "ReceiptBatchLine": {
+        "type": "object",
+        "properties": {
+          "line_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "product_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "expected_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "預期數量。"
+          },
+          "batch_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "本批實收；本批沒有的品項為 0。"
+          },
+          "received_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "到本批為止的累計已收，含品項損壞。"
+          },
+          "remaining_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "本批收完當下的剩餘數量；收完單據的批次為 0。"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "本批沒有的品項為 null。"
+          },
+          "location_code": {
+            "type": "string"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "good",
+                  "box_damaged",
+                  "item_damaged"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stock_after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9]+$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "line_id",
+          "product_id",
+          "sku",
+          "name",
+          "expected_quantity",
+          "batch_quantity",
+          "received_quantity",
+          "remaining_quantity",
+          "location_id",
+          "location_code",
+          "condition",
+          "stock_after"
+        ]
+      },
+      "ReceiptBatch": {
+        "type": "object",
+        "description": "一批收貨的不可修改紀錄；數字固定為該批收完當下的結果，不受後續批次影響。",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^GRN-[0-9]{8}-[0-9]{4,}$",
+            "description": "收貨單號。"
+          },
+          "order_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "order_number": {
+            "type": "string"
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "description": "第幾批，從 1 起。"
+          },
+          "receipt_status": {
+            "type": "string",
+            "enum": [
+              "partial",
+              "received"
+            ],
+            "description": "本批收完當下的單據進度。"
+          },
+          "received_by": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "received_by_name": {
+            "type": "string"
+          },
+          "received_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "batch_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "本批實收合計。"
+          },
+          "expected_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "單據預期合計。"
+          },
+          "received_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "到本批為止的累計已收合計。"
+          },
+          "remaining_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "本批收完當下的剩餘合計。"
+          },
+          "lines": {
+            "type": "array",
+            "description": "單據全部品項，依商品識別碼排序。",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptBatchLine"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "order_id",
+          "order_number",
+          "sequence",
+          "receipt_status",
+          "received_by",
+          "received_by_name",
+          "received_at",
+          "batch_quantity",
+          "expected_quantity",
+          "received_quantity",
+          "remaining_quantity",
+          "lines"
+        ]
+      },
+      "ReceiptBatchInput": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "只列本批到貨的品項，各列不可重複；同一品項有不同品況或儲位時請分成不同批次。",
+            "items": {
+              "type": "object",
+              "properties": {
+                "line_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "received_quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000
+                },
+                "location_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "condition": {
+                  "type": "string",
+                  "enum": [
+                    "good",
+                    "box_damaged",
+                    "item_damaged"
+                  ]
+                }
+              },
+              "required": [
+                "line_id",
+                "received_quantity",
+                "location_id",
+                "condition"
+              ]
+            }
+          }
+        },
+        "required": [
+          "lines"
         ]
       }
     }

@@ -9,6 +9,7 @@ import (
 	"app/handlers/purchaseorderrejections"
 	"app/handlers/purchaseorders"
 	"app/handlers/purchaseordersubmissions"
+	"app/handlers/receiptbatches"
 	"app/handlers/receiptorders"
 	"app/handlers/sessions"
 	"app/handlers/similarsuppliers"
@@ -48,6 +49,8 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/purchase-orders/{id}/submission", purchaseordersubmissions.Store)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/purchase-orders/{id}/approval", purchaseorderapprovals.Store)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/purchase-orders/{id}/rejection", purchaseorderrejections.Store)
+	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders/{id}/batches", receiptbatches.Index)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/receipt-orders/{id}/batches", receiptbatches.Store)
 }
 
 // WritesPerIPPerMinute 限制每個訪客 IP 的登入後寫入次數。框架對已登入者依 user ID 計數，

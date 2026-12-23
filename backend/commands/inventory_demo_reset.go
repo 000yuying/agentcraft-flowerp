@@ -23,7 +23,7 @@ func (*ResetInventoryDemo) Description() string {
 }
 
 // demoResetTables 依外鍵相依順序排列；新增參照這些表的資料表時，未列入會讓刪除失敗並整筆回滾。
-var demoResetTables = []string{"api_tokens", "purchase_order_events", "purchase_order_lines", "purchase_orders", "stock_receipts", "receipt_order_lines", "receipt_orders", "products", "storage_locations", "suppliers", "users"}
+var demoResetTables = []string{"api_tokens", "purchase_order_events", "purchase_order_lines", "purchase_orders", "stock_receipts", "receipt_order_batch_lines", "receipt_order_batches", "receipt_order_lines", "receipt_orders", "products", "storage_locations", "suppliers", "users"}
 
 func (*ResetInventoryDemo) Run(ctx context.Context, c *console.Console) error {
 	started := time.Now()
