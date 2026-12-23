@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"app/support/permissions"
 	laravel "go.laravel.com"
 	"go.laravel.com/config"
 )
@@ -46,7 +47,28 @@ type DemoAccount struct{ Role, Name string }
 
 func (a DemoAccount) Email() string { return a.Role + "@test.com" }
 
-var DemoAccounts = []DemoAccount{{"operator", "入庫員"}, {"viewer", "檢視者"}}
+// DemoAccounts 每個職位各一個示範帳號，跟著職位定義走。
+var DemoAccounts = demoAccounts()
+
+func demoAccounts() []DemoAccount {
+	accounts := make([]DemoAccount, len(permissions.Roles))
+	for i, role := range permissions.Roles {
+		accounts[i] = DemoAccount{role.Key, role.Name}
+	}
+	return accounts
+}
+
+// ProtectedEmails 回傳公開示範站不可調整的帳號；避免任一訪客停用共用帳號，讓其他人在下次重置前都無法登入。
+func (d Demo) ProtectedEmails() []string {
+	if !d.Enabled {
+		return nil
+	}
+	emails := make([]string, len(DemoAccounts))
+	for i, account := range DemoAccounts {
+		emails[i] = account.Email()
+	}
+	return emails
+}
 
 // PasswordError 檢查示範密碼；錯誤訊息不含密碼內容。
 func (d Demo) PasswordError() error { return ValidateDemoPassword(d.Password) }

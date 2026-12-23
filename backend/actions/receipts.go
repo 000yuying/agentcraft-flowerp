@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"app/support/inventory"
+	"app/support/permissions"
 	"go.laravel.com/db"
 )
 
@@ -33,14 +34,10 @@ func ReceiveStock(ctx context.Context, actor, product, quantity int64, key strin
 		return Receipt{}, err
 	}
 	return db.TransactionValue(ctx, func(ctx context.Context) (Receipt, error) {
-		user, err := db.SelectOne[struct{ Role string }](ctx, "select inventory_role as role from users where id = ?", actor)
-		if err != nil {
+		if err := requirePermission(ctx, actor, permissions.Receipts, permissions.Edit, ErrReceiptForbidden); err != nil {
 			return Receipt{}, err
 		}
-		if user.Role != "operator" {
-			return Receipt{}, ErrReceiptForbidden
-		}
-		if _, err = db.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended(?, 0))", strings.Join([]string{"receipt", key}, ":")+":"+strconv.FormatInt(actor, 10)); err != nil {
+		if _, err := db.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended(?, 0))", strings.Join([]string{"receipt", key}, ":")+":"+strconv.FormatInt(actor, 10)); err != nil {
 			return Receipt{}, err
 		}
 		previous, err := db.Select[Receipt](ctx, "select id,user_id,product_id,quantity,stock_after from stock_receipts where user_id = ? and idempotency_key = ?", actor, key)

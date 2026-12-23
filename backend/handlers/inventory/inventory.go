@@ -21,7 +21,7 @@ func User(r *web.Request) (*models.User, error) {
 		return nil, nil
 	}
 	sum := sha256.Sum256([]byte(token))
-	users, err := db.Select[models.User](r, "select u.* from users u join api_tokens t on t.user_id=u.id where t.token_hash=? and t.expires_at>?", hex.EncodeToString(sum[:]), date.Now(r))
+	users, err := db.Select[models.User](r, "select u.* from users u join api_tokens t on t.user_id=u.id where t.token_hash=? and t.expires_at>? and u.disabled_at is null", hex.EncodeToString(sum[:]), date.Now(r))
 	if err != nil {
 		return nil, err
 	}

@@ -21,7 +21,7 @@ type SeedInventoryAccounts struct{}
 
 func (*SeedInventoryAccounts) Name() string { return "inventory:seed-accounts" }
 func (*SeedInventoryAccounts) Description() string {
-	return "建立或更新示範入庫員與檢視者；密碼僅讀取 FLOWERP_DEMO_PASSWORD"
+	return "建立或更新各職位的示範帳號；密碼僅讀取 FLOWERP_DEMO_PASSWORD"
 }
 func (*SeedInventoryAccounts) Run(ctx context.Context, c *console.Console) error {
 	if err := validateDemoDatabase(config.From(ctx), services.From(ctx).Demo.Enabled); err != nil {
@@ -40,13 +40,17 @@ func (*SeedInventoryAccounts) Run(ctx context.Context, c *console.Console) error
 	if err != nil {
 		return errors.New("示範帳號交易失敗；未完成更新")
 	}
-	c.Line("operator@test.com（入庫員）、viewer@test.com（檢視者）已備妥；既有角色與密碼已更新。")
+	accounts := make([]string, len(services.DemoAccounts))
+	for i, account := range services.DemoAccounts {
+		accounts[i] = account.Email() + "（" + account.Name + "）"
+	}
+	c.Line(strings.Join(accounts, "、") + "已備妥；既有職位與密碼已更新。")
 	return nil
 }
 
 func upsertDemoAccounts(ctx context.Context, hashed string) error {
 	for _, account := range services.DemoAccounts {
-		_, err := db.Exec(ctx, "insert into users(name,email,password,inventory_role,created_at,updated_at) values (?,?,?,?,current_timestamp,current_timestamp) on conflict(email) do update set name=excluded.name,password=excluded.password,inventory_role=excluded.inventory_role,updated_at=current_timestamp", account.Name, account.Email(), hashed, account.Role)
+		_, err := db.Exec(ctx, "insert into users(name,email,password,inventory_role,created_at,updated_at) values (?,?,?,?,current_timestamp,current_timestamp) on conflict(email) do update set name=excluded.name,password=excluded.password,inventory_role=excluded.inventory_role,disabled_at=null,updated_at=current_timestamp", account.Name, account.Email(), hashed, account.Role)
 		if err != nil {
 			return errors.New("示範帳號寫入失敗；本次變更已回滾")
 		}
