@@ -31,6 +31,8 @@ const nav = [
 const page=computed(()=>route.value.split('?')[0]??'/dashboard');
 const knownPage=computed(()=>['/','/login',...nav.map(n=>n.path),'/receipts/new'].includes(page.value)||/^\/receipts\/[1-9]\d*$/.test(page.value)||/^\/receiving\/[^/]+$/.test(page.value));
 watch(()=>w.session,session=>{if(!session&&knownPage.value){history.replaceState(null,'',location.pathname+'#/login');route.value='/login'}else if(route.value==='/login'||!location.hash){history.replaceState(null,'',location.pathname+'#/dashboard');route.value='/dashboard'}},{immediate:true});
+// 這些頁面自行載入並提供重試，不必等初始資料；其餘頁面直接使用 workspace 的商品、供應商、儲位或儀表板。
+const needsWorkspace=computed(()=>!['/inventory','/receipts'].includes(page.value)&&!/^\/receipts\/[1-9]\d*$/.test(page.value));
 const title=computed(()=>page.value==='/receipts/new'?'建立預計入庫單':page.value.startsWith('/receipts/')?'入庫單明細':nav.find(n=>page.value.startsWith(n.path))?.title??'找不到頁面');
 const inventoryQuery=computed(()=>new URLSearchParams(route.value.split('?')[1]).get('q')??'');
 function changed(){route.value=location.hash.slice(1)||'/dashboard';if(route.value==='/'||route.value==='/login'&&w.session){route.value=w.session?'/dashboard':'/login';history.replaceState(null,'',location.pathname+'#'+route.value)};menu.value=false;if(w.session)w.error='';document.getElementById('main')?.focus()}
@@ -79,8 +81,8 @@ onUnmounted(()=>{window.removeEventListener('hashchange',changed);window.removeE
    <main id="main" tabindex="-1" class="main-content" :aria-busy="w.busy">
     <div v-if="w.error" role="alert" class="notice danger row between"><p>{{w.error}}</p><button :disabled="w.busy" @click="refresh">重新載入</button></div>
     <p v-if="recovery" class="notice warning">先前有一筆結果待確認。<a :href="recovery==='order'?'#/receipts/new':'#/receiving'" @click="recovery=null">前往原內容重試 <ArrowRight :stroke-width="1.8" aria-hidden="true" /></a></p>
-    <ListSkeleton v-if="w.busy&&!w.dashboard" :cards="page==='/products'"/>
-    <div v-else-if="!w.dashboard&&w.error" class="card"><p>尚未取得資料，請使用上方「重新載入」重試。</p></div>
+    <ListSkeleton v-if="needsWorkspace&&w.busy&&!w.dashboard" :cards="page==='/products'"/>
+    <div v-else-if="needsWorkspace&&!w.dashboard" class="card row between"><p>{{w.error?'尚未取得資料，請使用上方「重新載入」重試。':'尚未取得資料，請重新載入後再試。'}}</p><button v-if="!w.error" @click="refresh">重新載入</button></div>
     <DashboardView v-else-if="page==='/dashboard'"/>
     <InventoryOverviewView v-else-if="page==='/inventory'" :query="inventoryQuery" :low="route.includes('low=1')"/>
     <InventoryView v-else-if="page==='/products'" :key="page" :cards="page==='/products'" :query="inventoryQuery" :low="route.includes('low=1')"/>

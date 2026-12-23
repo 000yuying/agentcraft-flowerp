@@ -46,3 +46,42 @@ for(const theme of ['light','dark'])test(`${theme} 列表骨架、空狀態、�
  await expect(page.getByText('瀏覽器已重新連線',{exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('初始資料失敗只擋依賴它的頁面，重新載入後恢復',async({page})=>{
+ await page.addInitScript(()=>{
+  sessionStorage.setItem('flowerp.session',JSON.stringify({token:'test-only',expires_at:'2099-01-01T00:00:00Z',user:{id:1,name:'測試',role:'operator'}}));
+ });
+ let failure=true,expired=false;
+ const order={id:7,number:'RO-TEST-7',supplier_id:1,supplier_name:'測試供應商',supplier_reference:'',note:'',status:'received',created_at:'2026-12-21T00:00:00Z',received_at:null,line_count:0,expected_quantity:'0',received_quantity:'0',lines:[]};
+ const dashboard={summary:{product_count:0,low_stock_count:0,today_orders:0,today_quantity:'0',pending_orders:0},daily:[],average:'0',categories:[],low_stock:[],recent_orders:[],activities:[],counts:{all:0,pending:0,received:0}};
+ await page.route('**/api/**',route=>{
+  const path=new URL(route.request().url()).pathname;
+  if(path==='/api/demo')return route.fulfill({status:404});
+  if(expired)return route.fulfill({status:401});
+  if(path==='/api/dashboard')return failure?route.fulfill({status:500}):route.fulfill({json:{data:dashboard}});
+  if(path==='/api/receipt-orders/7')return route.fulfill({json:{data:order}});
+  if(path==='/api/receipt-orders')return route.fulfill({json:{data:[order],counts:{all:1,pending:0,received:1},pagination:{total:1}}});
+  return route.fulfill({json:{data:[],pagination:{page:1,per_page:50,total:0}}});
+ });
+ const blocked=page.getByText(/^尚未取得資料，請/);
+ await page.goto('/inventory/#/inventory');
+ await expect(page.getByRole('heading',{name:'目前沒有符合條件的商品'})).toBeVisible();
+ await expect(page.getByRole('alert')).toContainText('連線或服務異常');
+ await page.evaluate(()=>location.hash='/receipts');
+ await expect(page.getByText('RO-TEST-7').first()).toBeVisible();
+ await page.evaluate(()=>location.hash='/receipts/7');
+ await expect(page.getByRole('heading',{name:'RO-TEST-7'})).toBeVisible();
+ for(const path of ['/dashboard','/products','/receipts/new','/receiving']){
+  await page.evaluate(path=>location.hash=path,path);
+  await expect(blocked).toBeVisible();
+  await expect(page.getByRole('button',{name:'重新載入',exact:true})).toHaveCount(1);
+ }
+ await page.getByRole('button',{name:'重新載入',exact:true}).click();
+ await expect(page.getByRole('alert')).toContainText('連線或服務異常');
+ await expect(blocked).toBeVisible();
+ failure=false;await page.getByRole('button',{name:'重新載入',exact:true}).click();
+ await expect(blocked).toHaveCount(0);
+ await expect(page.getByRole('heading',{name:'點收入庫'}).first()).toBeVisible();
+ expired=true;await page.evaluate(()=>location.hash='/receipts');
+ await expect(page.getByRole('alert')).toContainText('登入已過期，請重新登入');
+});
