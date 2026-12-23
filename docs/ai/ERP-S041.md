@@ -67,3 +67,11 @@
 ## 派工者驗收（2026-12-21）
 
 除 TestProductPhotosServed、TestHomeAndNotFound（工作樹未建前端）外全部通過。未驗證：併發修改、前端與人工驗收。
+
+## 審查修正：重複提醒移到獨立子資源（2026-12-23）
+
+審查指出 `suppliers.Similar` 不是標準 CRUD 動作，違反 `backend/AGENTS.md` 的慣例，查證屬實。查詢移到 `backend/handlers/similarsuppliers` 的 `Index`，路由改指向新套件。API 路徑、參數、回應與驗證都沒有改，OpenAPI 不需更動。
+
+PostgreSQL 18.3、`TZ=UTC` 執行 `go test ./...`：頂層 61 項、子測試 55 項通過，略過 0（含真實多連線測試，前端已先建置）。`go vet`、`gofmt` 通過；`route:list` 確認 `/api/suppliers/similar` 仍先於 `/api/suppliers/{id}` 比對。
+
+同一條慣例下，既有的 `inventory.Products`、`inventory.Overview`、`receiptorders.Lookup`、`receiptorders.Locations` 也不是標準動作，不屬於本工單，沒有更動。

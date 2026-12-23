@@ -7,6 +7,7 @@ import (
 	"app/handlers/orderreceipts"
 	"app/handlers/receiptorders"
 	"app/handlers/sessions"
+	"app/handlers/similarsuppliers"
 	"app/handlers/suppliers"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
@@ -26,7 +27,7 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/receipts", inventory.Store)
 	route.Middleware(auth.Via(inventory.User)).Get("/dashboard", dashboard.Index)
 	route.Middleware(auth.Via(inventory.User)).Get("/suppliers", suppliers.Index)
-	route.Middleware(auth.Via(inventory.User)).Get("/suppliers/similar", suppliers.Similar)
+	route.Middleware(auth.Via(inventory.User)).Get("/suppliers/similar", similarsuppliers.Index)
 	route.Middleware(auth.Via(inventory.User)).Get("/suppliers/{id}", suppliers.Show)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/suppliers", suppliers.Store)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Put("/suppliers/{id}", suppliers.Update)

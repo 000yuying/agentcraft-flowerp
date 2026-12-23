@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"app/actions"
+	"app/handlers/similarsuppliers"
 	"app/handlers/suppliers"
 )
 
@@ -56,7 +57,7 @@ func TestOpenAPISupplierContract(t *testing.T) {
 		"Supplier":        reflect.TypeFor[actions.Supplier](),
 		"SupplierProduct": reflect.TypeFor[actions.SupplierProduct](),
 		"SupplierCounts":  reflect.TypeFor[suppliers.Counts](),
-		"SimilarSupplier": reflect.TypeFor[suppliers.SimilarSupplier](),
+		"SimilarSupplier": reflect.TypeFor[similarsuppliers.SimilarSupplier](),
 	} {
 		documented := spec.Components.Schemas[name]
 		if len(documented.Properties) != typ.NumField() {
