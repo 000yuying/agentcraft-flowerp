@@ -76,10 +76,11 @@ test('初始資料失敗只擋依賴它的頁面，重新載入後恢復',async(
   await expect(blocked).toBeVisible();
   await expect(page.getByRole('button',{name:'重新載入',exact:true})).toHaveCount(1);
  }
+ // 在需要初始資料的頁面重試仍遇到伺服器錯誤時，改顯示整頁錯誤（ERP-S062）。
  await page.getByRole('button',{name:'重新載入',exact:true}).click();
- await expect(page.getByRole('alert')).toContainText('連線或服務異常');
- await expect(blocked).toBeVisible();
- failure=false;await page.getByRole('button',{name:'重新載入',exact:true}).click();
+ await expect(page.locator('[data-error="500"]')).toBeVisible();
+ failure=false;await page.getByRole('button',{name:'重試',exact:true}).click();
+ await expect(page.locator('[data-error="500"]')).toHaveCount(0);
  await expect(blocked).toHaveCount(0);
  await expect(page.getByRole('heading',{name:'點收入庫'}).first()).toBeVisible();
  expired=true;await page.evaluate(()=>location.hash='/receipts');
