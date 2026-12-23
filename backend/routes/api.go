@@ -11,6 +11,8 @@ import (
 	"app/handlers/purchaseordersubmissions"
 	"app/handlers/receiptorders"
 	"app/handlers/sessions"
+	"app/handlers/similarsuppliers"
+	"app/handlers/suppliers"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -28,7 +30,11 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Via(inventory.User)).Get("/products", inventory.Products)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/receipts", inventory.Store)
 	route.Middleware(auth.Via(inventory.User)).Get("/dashboard", dashboard.Index)
-	route.Middleware(auth.Via(inventory.User)).Get("/suppliers", receiptorders.Suppliers)
+	route.Middleware(auth.Via(inventory.User)).Get("/suppliers", suppliers.Index)
+	route.Middleware(auth.Via(inventory.User)).Get("/suppliers/similar", similarsuppliers.Index)
+	route.Middleware(auth.Via(inventory.User)).Get("/suppliers/{id}", suppliers.Show)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/suppliers", suppliers.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Put("/suppliers/{id}", suppliers.Update)
 	route.Middleware(auth.Via(inventory.User)).Get("/storage-locations", receiptorders.Locations)
 	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders", receiptorders.Index)
 	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders/lookup", receiptorders.Lookup)

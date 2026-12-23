@@ -137,17 +137,6 @@ func Result(o actions.Order, err error) *web.Response {
 	}
 	return web.Fail(err)
 }
-func Suppliers(r *web.Request) *web.Response {
-	rows, err := db.Select[struct {
-		ID   int64  `json:"id"`
-		Code string `json:"code"`
-		Name string `json:"name"`
-	}](r, "select id,code,name from suppliers order by code")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(map[string]any{"data": rows})
-}
 func Locations(r *web.Request) *web.Response {
 	rows, err := db.Select[struct {
 		ID   int64  `json:"id"`

@@ -11,4 +11,5 @@ var All = []db.Migration{
 	{Name: "2026_12_07_000001_create_receipt_orders", Run: createReceiptOrders},
 	{Name: "2026_12_07_000002_create_api_tokens", Run: createAPITokens},
 	{Name: "2026_12_21_000001_create_purchase_orders", Run: createPurchaseOrders},
+	{Name: "2026_12_21_000002_add_supplier_profiles", Run: addSupplierProfiles},
 }
