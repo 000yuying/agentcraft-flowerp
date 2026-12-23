@@ -121,6 +121,17 @@ func TestDemoResetRebuildsData(t *testing.T) {
 	if _, err := db.Exec(client.Context(), "insert into products(sku,name,stock) values ('VISITOR-1','訪客新增商品',3)"); err != nil {
 		t.Fatal(err)
 	}
+	// 訪客建立的採購單也必須能被重置清掉，否則外鍵會讓整筆重置回滾。
+	for _, query := range []string{
+		"insert into suppliers(code,name) values ('VISITOR-SUP','訪客供應商')",
+		"insert into purchase_orders(number,supplier_id,created_by,idempotency_key,request_hash) select 'VISITOR-PO',s.id,u.id,'visitor-po-key','x' from suppliers s,users u limit 1",
+		"insert into purchase_order_lines(order_id,product_id,quantity) select o.id,p.id,1 from purchase_orders o,products p limit 1",
+		"insert into purchase_order_events(order_id,user_id,action,created_at) select id,created_by,'created',current_timestamp from purchase_orders",
+	} {
+		if _, err := db.Exec(client.Context(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for range 2 {
 		client.Command("inventory:demo-reset").AssertSuccessful().AssertOutputContains("示範資料已重置：商品 42 筆、入庫單 120 筆、示範帳號 2 個").AssertOutputMissing(password)
 	}
@@ -128,6 +139,7 @@ func TestDemoResetRebuildsData(t *testing.T) {
 	client.AssertDatabaseMissing("products", db.Values{"sku": "VISITOR-1"})
 	client.AssertDatabaseCount("users", 3)
 	client.AssertDatabaseCount("api_tokens", 0)
+	client.AssertDatabaseCount("purchase_orders", 0)
 	for _, role := range []string{"operator", "viewer"} {
 		rows, err := model.Query[models.User]().WhereEq("email", role+"@test.com").Get(client.Context())
 		if err != nil {
