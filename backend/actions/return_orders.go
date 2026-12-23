@@ -205,7 +205,8 @@ func CreateReturnOrder(ctx context.Context, actor int64, key string, input Retur
 }
 
 // checkSupplierReturn 確認供應商存在，並在指定原進貨單時核對供應商相符、品項屬於該單，
-// 且累計退貨量不超過原單已點收數量；先鎖住進貨單避免並行重複退貨。
+// 且會扣庫存的累計退貨量不超過原單已點收數量；多送未入帳、不動庫存，不佔也不受這個額度限制。
+// 先鎖住進貨單避免並行重複退貨。
 func checkSupplierReturn(ctx context.Context, input ReturnInput) error {
 	supplier, err := db.Select[struct{ ID int64 }](ctx, "select id from suppliers where id=?", input.SupplierID)
 	if err != nil {
@@ -238,7 +239,10 @@ func checkSupplierReturn(ctx context.Context, input ReturnInput) error {
 		if len(original) == 0 {
 			return ErrReturnInput
 		}
-		returned, err := db.SelectOne[struct{ Quantity int64 }](ctx, "select coalesce(sum(l.quantity),0) as quantity from return_order_lines l join return_orders r on r.id=l.order_id where r.receipt_order_id=? and l.product_id=?", *input.ReceiptOrderID, line.ProductID)
+		if disposition, _ := rules.Disposition(input.Kind, line.Reason); disposition != rules.DispositionDeducted {
+			continue
+		}
+		returned, err := db.SelectOne[struct{ Quantity int64 }](ctx, "select coalesce(sum(l.quantity),0) as quantity from return_order_lines l join return_orders r on r.id=l.order_id where r.receipt_order_id=? and l.product_id=? and l.disposition=?", *input.ReceiptOrderID, line.ProductID, rules.DispositionDeducted)
 		if err != nil {
 			return err
 		}

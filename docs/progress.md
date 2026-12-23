@@ -170,3 +170,5 @@ ERP-S065 圖示與字型修正（2026-12-15）：基礎元件及業務頁圖示�
 ## ERP-S035 退貨後端（2026-12-22）
 
 `feat/ERP-S035-returns-backend` 新增退貨單 API：`GET /api/return-orders`、`GET /api/return-orders/{id}`、`POST /api/return-orders`（Idempotency-Key）。退供應商（可關聯原進貨單、累計退貨量不超過原點收數量）與客戶退回（依檢驗結果回儲位／轉退供應商／報廢）在同一交易內處理庫存回沖並留下每項 stock_delta／stock_after。新增 `return_orders`、`return_order_lines`，已納入示範重置。只做後端、OpenAPI 與測試；批號、客戶退回對原出貨單的數量核對、主任核可與處理進度因系統尚無對應資料或角色，列為待決定，見 [ERP-S035](ai/ERP-S035.md)。
+
+ERP-S035 審查修正（2026-12-23）：未入帳的多送退回不再佔用已點收商品的可退數量；已入帳退貨的上限不變。多送數量沒有資料可核對，列為待人決定。詳見 [ERP-S035](ai/ERP-S035.md)。

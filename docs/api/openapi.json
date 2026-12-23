@@ -1697,7 +1697,7 @@
       },
       "post": {
         "summary": "建立退貨單並回沖庫存",
-        "description": "僅入庫員。建立即完成：退供應商且 reason 非 oversent 的品項扣庫存（不得超過現有庫存，錯誤 return_exceeds_stock）；oversent 未入帳、不動庫存。客戶退回 resellable 回沖庫存，packaging_defect、scrap 不動庫存。全部品項在同一交易內處理，任一失敗整張回滾。同操作者同鍵同內容回原單，內容不同回 409。錯誤訊息：invalid_return、late_refund_reason_required（422）；return_exceeds_stock、return_exceeds_original、stock_limit（409）。五秒交易期限。",
+        "description": "僅入庫員。建立即完成：退供應商且 reason 非 oversent 的品項扣庫存（不得超過現有庫存，錯誤 return_exceeds_stock）；oversent 未入帳、不動庫存。指定原進貨單時，會扣庫存的歷次累計退貨量不得超過已點收數量（return_exceeds_original）；oversent 不計入也不受此上限。客戶退回 resellable 回沖庫存，packaging_defect、scrap 不動庫存。全部品項在同一交易內處理，任一失敗整張回滾。同操作者同鍵同內容回原單，內容不同回 409。錯誤訊息：invalid_return、late_refund_reason_required（422）；return_exceeds_stock、return_exceeds_original、stock_limit（409）。五秒交易期限。",
         "security": [
           {
             "bearerAuth": []

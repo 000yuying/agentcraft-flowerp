@@ -120,6 +120,55 @@ func TestSupplierReturnRejectsOverStockAndOverOriginalWithoutChanges(t *testing.
 	}
 }
 
+// 多送未入帳、不動庫存：不佔用已點收的可退額度，也不受該額度限制。
+func TestOversentReturnDoesNotConsumeReceivedQuota(t *testing.T) {
+	f := returnFixture(t)
+	product, other := f.products[0], f.products[1]
+	line := func(product, quantity int64, reason string) actions.ReturnLineInput {
+		return actions.ReturnLineInput{ProductID: product, Quantity: quantity, Reason: reason}
+	}
+	create := func(key string, lines ...actions.ReturnLineInput) error {
+		_, err := actions.CreateReturnOrder(f.ctx, f.actor, key, supplierReturn(f, lines...))
+		return err
+	}
+	expect := func(step string, wantProduct, wantOther int64) {
+		t.Helper()
+		if a, b := stockOf(t, f.ctx, product), stockOf(t, f.ctx, other); a != wantProduct || b != wantOther {
+			t.Fatalf("%s：庫存應為 %d、%d，實際 %d、%d", step, wantProduct, wantOther, a, b)
+		}
+	}
+	if err := create("return-quota-001", line(product, 2, "oversent")); err != nil {
+		t.Fatal(err)
+	}
+	expect("多送退回不動庫存", 15, 15)
+	// 同一張單混合兩種原因：多送數量超過已點收的 5 件，已入帳品項剛好退滿 5 件。
+	if err := create("return-quota-002", line(product, 5, "quality_defect"), line(other, 6, "oversent")); err != nil {
+		t.Fatalf("多送不應佔用已點收額度：%v", err)
+	}
+	expect("只扣已入帳的品項", 10, 15)
+	// 額度用完後，已入帳退貨仍要擋下，且同單的多送品項一併取消。
+	for i, reason := range []string{"box_damaged", "quality_defect", "other"} {
+		if err := create(fmt.Sprintf("return-quota-01%d", i), line(product, 1, reason), line(other, 1, "oversent")); !errors.Is(err, actions.ErrReturnExceedsOriginal) {
+			t.Fatalf("%s 超過已點收數量應拒絕：%v", reason, err)
+		}
+	}
+	if err := create("return-quota-003", line(product, 1, "oversent"), line(other, 6, "other")); !errors.Is(err, actions.ErrReturnExceedsOriginal) {
+		t.Fatalf("多送不可放寬其他品項的上限：%v", err)
+	}
+	if err := create("return-quota-004", line(product, 1, "oversent"), line(other, 5, "other")); err != nil {
+		t.Fatal(err)
+	}
+	expect("另一品項退滿", 10, 10)
+	// 同商品兩種原因不可寫在同一張單，避免數量歸屬不清。
+	if err := create("return-quota-005", line(f.products[2], 1, "oversent"), line(f.products[2], 1, "other")); !errors.Is(err, actions.ErrReturnInput) {
+		t.Fatalf("同商品重複應拒絕：%v", err)
+	}
+	count, err := db.SelectOne[struct{ N int64 }](f.ctx, "select count(*) as n from return_orders")
+	if err != nil || count.N != 3 {
+		t.Fatalf("被拒絕的單據不應留下資料：%+v %v", count, err)
+	}
+}
+
 func TestSupplierReturnRejectsBadReferences(t *testing.T) {
 	f := returnFixture(t)
 	good := actions.ReturnLineInput{ProductID: f.products[0], Quantity: 1, Reason: "other"}

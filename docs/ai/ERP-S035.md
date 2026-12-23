@@ -22,7 +22,7 @@
 - 建立即完成，沒有草稿或核可狀態；庫存在建立時於單一交易內變動，任一品項失敗整張回滾。
 - 單號：退供應商 `RTV-YYYYMMDD-NNNN`，客戶退回 `RMA-YYYYMMDD-NNNN`（台北日期、單據 id）。
 - 退供應商 reason：box_damaged、quality_defect、other 扣庫存（不得超過現有庫存，409 `return_exceeds_stock`）；oversent（供應商多送）未入帳、直接退回，不動庫存。對應設計稿「已扣庫存」與「未入帳 · 直接退回」。
-- 指定原進貨單（receipt_order_id）時：須同供應商、已點收；品項須在該單內；同一單同商品歷次累計退貨量不得超過該行點收數量（409 `return_exceeds_original`），並鎖住進貨單避免並行重複退。
+- 指定原進貨單（receipt_order_id）時：須同供應商、已點收；品項須在該單內；同一單同商品歷次會扣庫存的累計退貨量不得超過該行點收數量（409 `return_exceeds_original`）；oversent 不計入、也不受此上限，並鎖住進貨單避免並行重複退。
 - 客戶退回 reason 為檢驗結果：resellable 回儲位並加庫存（必須帶 location_id）；packaging_defect 轉退供應商、scrap 報廢，皆不動庫存。
 - 鑑賞期：提供 original_shipped_on 且以台北日期計超過 7 天（相差大於 7 日），須填 late_refund_reason，否則 422 `late_refund_reason_required`；結果存 `over_trial_period`。
 - 金額 amount 為新臺幣整數元，由呼叫端提供（商品目前沒有價格欄位），合計於 total_amount。
@@ -57,3 +57,12 @@
 ## 重疊提醒
 
 只新增檔案，另修改 `routes/api.go`（加三條路由）、`database/migrations/migrations.go`（加一筆）、`commands/inventory_demo_reset.go`（重置清單）、`docs/api/openapi.json`（只新增）、`docs/progress.md`（追加）。ERP-S031 採購單、ERP-S041 供應商若也改這些檔案，合併時會在上述附加位置產生簡單衝突。
+
+## 審查修正：多送退回與已點收額度分開（2026-12-23）
+
+原本先退 2 件多送，就會讓已點收的 10 件只剩 8 件可退。現在只有會扣庫存的退貨計入與受限於已點收數量；多送不動庫存，兩者互不影響。同一張單的不同商品可以混用原因，任一品項超過上限時整張不成立。同商品仍不可在同一張單重複，要分兩張單。
+
+待人決定：多送數量要用什麼核對？目前進貨單沒有記錄未入帳的多送數量，系統只檢查單行 1～1,000,000 件及品項屬於原單，無法確認填寫的多送數量是否屬實。它不影響庫存，但會寫進退貨單與金額合計。
+
+1. 點收時另記「多送未入帳」數量，退回累計不得超過它（建議；需新增欄位並調整點收畫面，另開工單）。
+2. 維持人工填寫，不核對。
