@@ -98,6 +98,10 @@ func changeMember(ctx context.Context, actor, target int64, protected []string, 
 		if err := requirePermission(ctx, actor, permissions.Members, permissions.Edit, ErrMemberForbidden); err != nil {
 			return Member{}, err
 		}
+		// 鎖住帳號列再往下做：登入寫入 Token 前也鎖同一列，停用才不會漏刪同時建立的 Token。
+		if _, err := db.Exec(ctx, "select id from users where id=? for update", target); err != nil {
+			return Member{}, err
+		}
 		member, err := findMember(ctx, target)
 		if err != nil {
 			return Member{}, err

@@ -311,7 +311,7 @@
             }
           },
           "401": {
-            "description": "帳密錯誤或帳號已停用；兩者回應相同（invalid_credentials）",
+            "description": "帳密錯誤、帳號已停用或在登入途中被停用；回應皆相同（invalid_credentials）",
             "content": {
               "application/json": {
                 "schema": {
@@ -2107,7 +2107,7 @@
     "/api/members/{id}/status": {
       "put": {
         "summary": "停用或恢復帳號",
-        "description": "停用會立即撤銷該帳號所有登入；恢復後需重新登入。不能調整自己；至少保留一位啟用中、可管理成員的人。所有調整依序執行，並記錄誰、何時、調整前後。送出與現況相同的值會成功但不留紀錄，因此可安全重送，不需 Idempotency-Key。",
+        "description": "停用會立即撤銷該帳號所有登入，包含同時進行中的登入；恢復後需重新登入。不能調整自己；至少保留一位啟用中、可管理成員的人。所有調整依序執行，並記錄誰、何時、調整前後。送出與現況相同的值會成功但不留紀錄，因此可安全重送，不需 Idempotency-Key。",
         "security": [
           {
             "bearerAuth": []
