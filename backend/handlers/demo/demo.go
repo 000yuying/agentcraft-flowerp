@@ -5,6 +5,9 @@ import (
 	"go.laravel.com/web"
 )
 
+// listed 是登入頁要列出的職位，依此順序；其他職位的主要畫面完成後再加入。
+var listed = []string{"operator", "purchaser", "manager", "viewer"}
+
 // Show 回傳公開示範站資訊；示範模式關閉時一律 404，回應不含任何密碼。
 func Show(r *web.Request) *web.Response {
 	demo := services.From(r).Demo
@@ -16,13 +19,13 @@ func Show(r *web.Request) *web.Response {
 		Role  string `json:"role"`
 		Label string `json:"label"`
 	}
-	accounts := make([]account, 0, 2)
-	for _, a := range services.DemoAccounts {
-		// 現行前端只認得這兩種角色；其他職位等 ERP-S040 前端完成後再列出。
-		if a.Role != "operator" && a.Role != "viewer" {
-			continue
+	accounts := make([]account, 0, len(listed))
+	for _, role := range listed {
+		for _, a := range services.DemoAccounts {
+			if a.Role == role {
+				accounts = append(accounts, account{a.Email(), a.Role, a.Name})
+			}
 		}
-		accounts = append(accounts, account{a.Email(), a.Role, a.Name})
 	}
 	var password *string
 	if demo.PasswordError() == nil {

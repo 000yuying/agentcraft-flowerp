@@ -66,6 +66,10 @@ func SeedDemo(ctx context.Context) error {
 					return err
 				}
 				ids[index] = row.ID
+				// 合成進價，讓示範採購單選好供應商就能帶出單價。
+				if _, err := db.Exec(ctx, "insert into supplier_products(supplier_id,product_id,unit_price,lead_days) values (?,?,?,3) on conflict do nothing", supplierIDs[group], row.ID, 60+(index*37)%340); err != nil {
+					return err
+				}
 			}
 		}
 		secret := make([]byte, 32)

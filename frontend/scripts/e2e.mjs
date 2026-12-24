@@ -24,7 +24,7 @@ function run(command,args,input){
 let server;
 try{
  run('go',['build','-o',binary,'.']);run(binary,['migrate']);
- for(const role of ['operator','viewer']){
+ for(const role of ['operator','viewer','purchaser','manager']){
   const email=`e2e-${role}-${randomUUID()}@example.invalid`,password=randomBytes(24).toString('base64url');
   run(binary,['inventory:create-user','--email',email,'--role',role,'--password-stdin'],`${password}\n`);
   env[`ERP_E2E_${role.toUpperCase()}_EMAIL`]=email;env[`ERP_E2E_${role.toUpperCase()}_PASSWORD`]=password;

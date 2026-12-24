@@ -72,8 +72,9 @@ func TestDemoEndpointShowsAccounts(t *testing.T) {
 	client.GetJSON("/api/demo").AssertOK().AssertHeader("Cache-Control", "no-store").
 		AssertJSONPath("demo", true).AssertJSONPath("reset_minutes", 30).AssertJSONPath("password", password).
 		AssertJSONPath("accounts.0.email", "operator@test.com").AssertJSONPath("accounts.0.role", "operator").
-		AssertJSONPath("accounts.1.email", "viewer@test.com").AssertJSONPath("accounts.1.role", "viewer").
-		AssertJSONCount("accounts", 2)
+		AssertJSONPath("accounts.1.role", "purchaser").AssertJSONPath("accounts.2.role", "manager").
+		AssertJSONPath("accounts.3.email", "viewer@test.com").AssertJSONPath("accounts.3.role", "viewer").
+		AssertJSONCount("accounts", 4)
 }
 
 func TestDemoEndpointOmitsInvalidPassword(t *testing.T) {
@@ -151,7 +152,8 @@ func TestDemoResetRebuildsData(t *testing.T) {
 	client.AssertDatabaseCount("users", 10)
 	client.AssertDatabaseCount("api_tokens", 0)
 	client.AssertDatabaseCount("purchase_orders", 0)
-	client.AssertDatabaseCount("supplier_products", 0)
+	client.AssertDatabaseMissing("suppliers", db.Values{"code": "VISITOR-SUP"})
+	client.AssertDatabaseCount("supplier_products", 40)
 	client.AssertDatabaseCount("member_changes", 0)
 	for _, role := range permissions.Keys() {
 		rows, err := model.Query[models.User]().WhereEq("email", role+"@test.com").Get(client.Context())

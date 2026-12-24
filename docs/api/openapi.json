@@ -1686,7 +1686,7 @@
     "/api/demo": {
       "get": {
         "summary": "查詢公開示範站資訊",
-        "description": "不需登入。僅在 FLOWERP_DEMO_MODE=true 時回傳兩組示範帳號（operator、viewer；其他職位的示範帳號已建立，等前端支援後再列出）、示範密碼與重置間隔（FLOWERP_DEMO_RESET_MINUTES，只用於顯示）；示範密碼未設定或不合格時 password 為 null。示範模式關閉時回 404，回應不含任何密碼。回應帶 Cache-Control: no-store。",
+        "description": "不需登入。僅在 FLOWERP_DEMO_MODE=true 時回傳四組示範帳號（operator、purchaser、manager、viewer；其他職位的示範帳號已建立，主要畫面完成後再列出）、示範密碼與重置間隔（FLOWERP_DEMO_RESET_MINUTES，只用於顯示）；示範密碼未設定或不合格時 password 為 null。示範模式關閉時回 404，回應不含任何密碼。回應帶 Cache-Control: no-store。",
         "security": [],
         "responses": {
           "200": {
@@ -1729,6 +1729,8 @@
                             "type": "string",
                             "enum": [
                               "operator",
+                              "purchaser",
+                              "manager",
                               "viewer"
                             ]
                           },

@@ -8,7 +8,7 @@ test('登入資料同分頁恢復、登出及 401 清除，保留待確認內容
  Object.defineProperty(globalThis,'sessionStorage',{configurable:true,value:{getItem:(key:string)=>values.get(key)??null,setItem:(key:string,value:string)=>values.set(key,value),removeItem:(key:string)=>values.delete(key)}});
  try {
   const first=await import('../../src/workspace.ts');
-  const session={token:'synthetic-token',expires_at:new Date(Date.now()+3600000).toISOString(),user:{id:1,name:'合成帳號',role:'operator' as const}};
+  const session={token:'synthetic-token',expires_at:new Date(Date.now()+3600000).toISOString(),user:{id:1,name:'合成帳號',role:'operator',role_name:'入庫員'},permissions:['receipts.view','receipts.edit']};
   first.workspace.session=session;
   assert.equal(JSON.parse(values.get('flowerp.session')!).token,session.token);
   const modulePath='../../src/workspace.ts?reload';
