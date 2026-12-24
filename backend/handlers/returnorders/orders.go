@@ -73,7 +73,7 @@ func Index(r *web.Request) *web.Response {
 	if err != nil {
 		return web.Fail(err)
 	}
-	where := " where (?='' or r.kind=?) and (?::bigint=0 or r.supplier_id=?) and (nullif(?,'')::date is null or r.created_at >= nullif(?,'')::date) and (nullif(?,'')::date is null or r.created_at < nullif(?,'')::date + interval '1 day')"
+	where := " where (?='' or r.kind=?) and (?::bigint=0 or r.supplier_id=?) and (nullif(?,'')::date is null or r.created_at >= nullif(?,'')::date::timestamp at time zone 'Asia/Taipei') and (nullif(?,'')::date is null or r.created_at < (nullif(?,'')::date + interval '1 day') at time zone 'Asia/Taipei')"
 	args := []any{q.Kind, q.Kind, supplier, supplier, q.From, q.From, q.To, q.To}
 	total, err := db.SelectOne[struct {
 		Total int64 `json:"total"`

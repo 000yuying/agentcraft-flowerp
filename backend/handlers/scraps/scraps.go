@@ -94,7 +94,7 @@ func Index(r *web.Request) *web.Response {
 	if q.From != "" && q.To != "" && q.From > q.To {
 		return web.Abort(422)
 	}
-	where := " where (?::bigint=0 or s.product_id=?) and (?='' or s.reason=?) and (nullif(?,'')::date is null or s.created_at >= nullif(?,'')::date) and (nullif(?,'')::date is null or s.created_at < nullif(?,'')::date + interval '1 day')"
+	where := " where (?::bigint=0 or s.product_id=?) and (?='' or s.reason=?) and (nullif(?,'')::date is null or s.created_at >= nullif(?,'')::date::timestamp at time zone 'Asia/Taipei') and (nullif(?,'')::date is null or s.created_at < (nullif(?,'')::date + interval '1 day') at time zone 'Asia/Taipei')"
 	args := []any{product, product, q.Reason, q.Reason, q.From, q.From, q.To, q.To}
 	summary, err := db.SelectOne[Summary](r, "select count(*) as count,coalesce(sum(s.quantity),0) as quantity from stock_scraps s"+where, args...)
 	if err != nil {

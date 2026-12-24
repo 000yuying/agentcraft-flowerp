@@ -183,7 +183,7 @@ func CreateReturnOrder(ctx context.Context, actor int64, key string, input Retur
 		if overTrial && strings.TrimSpace(input.LateRefundReason) == "" {
 			return ReturnOrder{}, ErrReturnLateReason
 		}
-		var unstocked map[int64]bool
+		var unstocked map[int64]int64
 		if input.Kind == rules.KindSupplier {
 			if unstocked, err = checkSupplierReturn(ctx, input); err != nil {
 				return ReturnOrder{}, err
@@ -199,10 +199,11 @@ func CreateReturnOrder(ctx context.Context, actor int64, key string, input Retur
 		}
 		for _, line := range input.Lines {
 			disposition, _ := rules.Disposition(input.Kind, line.Reason)
-			if unstocked[line.ProductID] {
+			direct := min(unstocked[line.ProductID], line.Quantity)
+			if direct == line.Quantity {
 				disposition = rules.DispositionDirect
 			}
-			if err = applyReturnLine(ctx, row.ID, disposition, line, now); err != nil {
+			if err = applyReturnLine(ctx, row.ID, disposition, line, direct, now); err != nil {
 				return ReturnOrder{}, err
 			}
 		}
@@ -212,9 +213,10 @@ func CreateReturnOrder(ctx context.Context, actor int64, key string, input Retur
 
 // checkSupplierReturn 確認供應商存在，並在指定原進貨單時核對供應商相符、品項屬於該單，
 // 且多送以外的累計退貨量不超過原單已點收數量；多送不在點收數量內，不佔也不受這個額度限制。
-// 回傳原單點收為品項損壞的商品：點收時沒有加入可用庫存，退回時也不可扣庫存。
+// 回傳各商品還沒退回的損壞件數：分批點收時每批品況可以不同，損壞的那幾批沒有加入可用庫存，
+// 退回時先算這些，不可扣庫存；超過的部分才扣。
 // 先鎖住進貨單避免並行重複退貨。
-func checkSupplierReturn(ctx context.Context, input ReturnInput) (map[int64]bool, error) {
+func checkSupplierReturn(ctx context.Context, input ReturnInput) (map[int64]int64, error) {
 	supplier, err := db.Select[struct{ ID int64 }](ctx, "select id from suppliers where id=?", input.SupplierID)
 	if err != nil {
 		return nil, err
@@ -238,12 +240,12 @@ func checkSupplierReturn(ctx context.Context, input ReturnInput) (map[int64]bool
 	if order[0].SupplierID != input.SupplierID || order[0].Status != "received" {
 		return nil, ErrReturnInput
 	}
-	unstocked := map[int64]bool{}
+	unstocked := map[int64]int64{}
 	for _, line := range input.Lines {
 		original, err := db.Select[struct {
 			Received int64
-			Damaged  bool
-		}](ctx, "select coalesce(received_quantity,0) as received,coalesce(condition='item_damaged',false) as damaged from receipt_order_lines where order_id=? and product_id=?", *input.ReceiptOrderID, line.ProductID)
+			Damaged  int64
+		}](ctx, "select coalesce(l.received_quantity,0) as received,(select coalesce(sum(b.quantity),0) from receipt_order_batch_lines b where b.line_id=l.id and b.condition='item_damaged')::bigint as damaged from receipt_order_lines l where l.order_id=? and l.product_id=?", *input.ReceiptOrderID, line.ProductID)
 		if err != nil {
 			return nil, err
 		}
@@ -253,19 +255,22 @@ func checkSupplierReturn(ctx context.Context, input ReturnInput) (map[int64]bool
 		if disposition, _ := rules.Disposition(input.Kind, line.Reason); disposition != rules.DispositionDeducted {
 			continue
 		}
-		unstocked[line.ProductID] = original[0].Damaged
-		returned, err := db.SelectOne[struct{ Quantity int64 }](ctx, "select coalesce(sum(l.quantity),0) as quantity from return_order_lines l join return_orders r on r.id=l.order_id where r.receipt_order_id=? and l.product_id=? and l.reason<>'oversent'", *input.ReceiptOrderID, line.ProductID)
+		returned, err := db.SelectOne[struct {
+			Quantity int64
+			Direct   int64
+		}](ctx, "select coalesce(sum(l.quantity),0)::bigint as quantity,coalesce(sum(l.quantity+l.stock_delta),0)::bigint as direct from return_order_lines l join return_orders r on r.id=l.order_id where r.receipt_order_id=? and l.product_id=? and l.reason<>'oversent'", *input.ReceiptOrderID, line.ProductID)
 		if err != nil {
 			return nil, err
 		}
 		if returned.Quantity+line.Quantity > original[0].Received {
 			return nil, ErrReturnExceedsOriginal
 		}
+		unstocked[line.ProductID] = max(0, original[0].Damaged-returned.Direct)
 	}
 	return unstocked, nil
 }
 
-func applyReturnLine(ctx context.Context, orderID int64, disposition string, line ReturnLineInput, now time.Time) error {
+func applyReturnLine(ctx context.Context, orderID int64, disposition string, line ReturnLineInput, direct int64, now time.Time) error {
 	if line.LocationID != nil {
 		location, err := db.Select[struct{ ID int64 }](ctx, "select id from storage_locations where id=?", *line.LocationID)
 		if err != nil {
@@ -286,10 +291,10 @@ func applyReturnLine(ctx context.Context, orderID int64, disposition string, lin
 	var delta int64
 	switch disposition {
 	case rules.DispositionDeducted:
-		if line.Quantity > stock {
+		delta = direct - line.Quantity
+		if -delta > stock {
 			return ErrReturnExceedsStock
 		}
-		delta = -line.Quantity
 	case rules.DispositionRestock:
 		if after, err = inventory.StockAfterReceipt(stock, line.Quantity); err != nil {
 			return err

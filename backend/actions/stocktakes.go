@@ -19,13 +19,13 @@ import (
 
 var (
 	ErrStocktakeForbidden    = errors.New("使用者沒有盤點或覆核權限")
-	ErrStocktakeSelfReview   = errors.New("送出盤點的人不能覆核自己的盤點單")
+	ErrStocktakeSelfReview   = errors.New("參與盤點或送出的人不能覆核這張盤點單")
 	ErrStocktakeInput        = errors.New("請檢查盤點單與品項資料")
 	ErrStocktakeIncomplete   = errors.New("還有品項沒有盤點，不能送出覆核")
 	ErrStocktakeNotFound     = errors.New("找不到盤點單或指定資料")
 	ErrStocktakeState        = errors.New("盤點單目前的狀態不能執行這個動作")
 	ErrStocktakeConflict     = errors.New("冪等鍵已用於不同盤點內容")
-	ErrStocktakeStockChanged = errors.New("送出覆核後帳上庫存已變動，請退回後重新盤點")
+	ErrStocktakeStockChanged = errors.New("點數後帳上庫存已變動，請重新盤點有變動的品項")
 )
 
 const MaxStocktakeLines = 100
@@ -68,12 +68,13 @@ type StocktakeLine struct {
 	Name            string `json:"name"`
 	CountedQuantity *int64 `json:"counted_quantity,string"`
 	Missing         bool   `json:"missing"`
+	NeedsRecount    bool   `json:"needs_recount"`
 	SystemQuantity  *int64 `json:"system_quantity,string"`
 	Difference      *int64 `json:"difference,string"`
 	StockAfter      *int64 `json:"stock_after,string"`
 }
 
-// difference_count 在送出前一律為 null：系統數量要到送出才快照，盤點中不提供任何比對線索（盲盤）。
+// difference_count 在送出前一律為 null：系統數量在點數當下快照，但送出前不對外提供任何比對線索（盲盤）。
 const StocktakeSelect = `select s.id,s.number,s.location_id,l.code as location_code,s.status,s.note,s.created_by,s.created_at,s.submitted_by,s.submitted_at,s.reviewed_by,s.reviewed_at,s.review_comment,(select count(*) from stocktake_lines where stocktake_id=s.id) as line_count,(select count(*) from stocktake_lines where stocktake_id=s.id and (missing or counted_quantity is not null)) as counted_count,case when s.status='counting' then null else (select count(*) from stocktake_lines where stocktake_id=s.id and (missing or counted_quantity is distinct from system_quantity)) end as difference_count from stocktakes s join storage_locations l on l.id=s.location_id`
 
 func StocktakeNumber(now time.Time, id int64) string {
@@ -89,7 +90,7 @@ func FindStocktake(ctx context.Context, id int64) (Stocktake, error) {
 		return Stocktake{}, ErrStocktakeNotFound
 	}
 	s := rows[0]
-	s.Lines, err = db.Select[StocktakeLine](ctx, `select sl.id,sl.product_id,p.sku,p.name,sl.counted_quantity,sl.missing,sl.system_quantity,sl.stock_after from stocktake_lines sl join products p on p.id=sl.product_id where sl.stocktake_id=? order by sl.id`, id)
+	s.Lines, err = db.Select[StocktakeLine](ctx, `select sl.id,sl.product_id,p.sku,p.name,sl.counted_quantity,sl.missing,s.status='counting' and coalesce(sl.system_quantity<>p.stock,false) as needs_recount,case when s.status<>'counting' then sl.system_quantity end as system_quantity,sl.stock_after from stocktake_lines sl join products p on p.id=sl.product_id join stocktakes s on s.id=sl.stocktake_id where sl.stocktake_id=? order by sl.id`, id)
 	for i, line := range s.Lines {
 		if line.CountedQuantity != nil && line.SystemQuantity != nil {
 			diff := *line.CountedQuantity - *line.SystemQuantity
@@ -183,7 +184,7 @@ func CreateStocktake(ctx context.Context, actor int64, key string, input Stockta
 	})
 }
 
-// RecordCount 寫入單一品項的實盤數量；盤點中可重複修改，最後一次為準。
+// RecordCount 寫入單一品項的實盤數量，並快照當下帳上庫存作為比對基準；盤點中可重複修改，最後一次為準。
 func RecordCount(ctx context.Context, actor, id, lineID int64, input CountInput) (Stocktake, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -208,14 +209,14 @@ func RecordCount(ctx context.Context, actor, id, lineID int64, input CountInput)
 		if s.Status != "counting" {
 			return Stocktake{}, ErrStocktakeState
 		}
-		if _, err = db.Exec(ctx, "update stocktake_lines set counted_quantity=?,missing=?,counted_by=?,counted_at=? where id=?", input.CountedQuantity, input.Missing, actor, date.Now(ctx), lineID); err != nil {
+		if _, err = db.Exec(ctx, "update stocktake_lines sl set counted_quantity=?,missing=?,counted_by=?,counted_at=?,system_quantity=p.stock from products p where p.id=sl.product_id and sl.id=?", input.CountedQuantity, input.Missing, actor, date.Now(ctx), lineID); err != nil {
 			return Stocktake{}, err
 		}
 		return FindStocktake(ctx, id)
 	})
 }
 
-// SubmitStocktake 在送出當下快照帳上庫存作為系統數量；已送出的單重送回傳原結果。
+// SubmitStocktake 送出覆核；點數後帳上庫存有變動的品項要先重新盤點，已送出的單重送回傳原結果。
 func SubmitStocktake(ctx context.Context, actor, id int64) (Stocktake, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
@@ -236,8 +237,10 @@ func SubmitStocktake(ctx context.Context, actor, id int64) (Stocktake, error) {
 		if s.CountedCount != s.LineCount {
 			return Stocktake{}, ErrStocktakeIncomplete
 		}
-		if _, err = db.Exec(ctx, "update stocktake_lines sl set system_quantity=p.stock from products p where p.id=sl.product_id and sl.stocktake_id=?", id); err != nil {
-			return Stocktake{}, err
+		for _, line := range s.Lines {
+			if line.NeedsRecount {
+				return Stocktake{}, ErrStocktakeStockChanged
+			}
 		}
 		if _, err = db.Exec(ctx, "update stocktakes set status='submitted',submitted_by=?,submitted_at=? where id=?", actor, date.Now(ctx), id); err != nil {
 			return Stocktake{}, err
@@ -266,11 +269,18 @@ func lockForReview(ctx context.Context, actor, id int64, input ReviewInput, done
 	if s.SubmittedBy != nil && *s.SubmittedBy == actor {
 		return Stocktake{}, false, ErrStocktakeSelfReview
 	}
+	counted, err := db.SelectOne[struct{ N int64 }](ctx, "select count(*) as n from stocktake_lines where stocktake_id=? and counted_by=?", id, actor)
+	if err != nil {
+		return Stocktake{}, false, err
+	}
+	if counted.N > 0 {
+		return Stocktake{}, false, ErrStocktakeSelfReview
+	}
 	return s, false, nil
 }
 
-// ApproveStocktake 把帳上庫存改成實盤數量並寫入調整流水。送出後庫存若有變動就整張擋下，
-// 不自行推算送出後的進出；標記「找不到」的品項不調整庫存（處理方式待本人決定）。
+// ApproveStocktake 把帳上庫存改成實盤數量並寫入調整流水。點數後庫存若有變動就整張擋下，
+// 不自行推算這段期間的進出；標記「找不到」的品項不調整庫存（處理方式待本人決定）。
 func ApproveStocktake(ctx context.Context, actor, id int64, input ReviewInput) (Stocktake, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()

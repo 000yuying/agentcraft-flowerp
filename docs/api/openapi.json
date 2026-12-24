@@ -5330,7 +5330,7 @@
     "/api/stocktakes/{id}/submission": {
       "post": {
         "summary": "送出盤點覆核",
-        "description": "ERP-S025；所有品項都已填數量或標記找不到才可送出；送出當下快照帳上庫存為 system_quantity，不調整庫存。已送出者重送回傳原結果。",
+        "description": "ERP-S025；所有品項都已填數量或標記找不到才可送出；system_quantity 為點數當下的帳上庫存；點數後庫存有變動的品項（needs_recount）要先重新盤點，否則回 409。不調整庫存。已送出者重送回傳原結果。",
         "security": [
           {
             "bearerAuth": []
@@ -5388,7 +5388,7 @@
             }
           },
           "409": {
-            "description": "stocktake_state：已核准或退回",
+            "description": "stocktake_state：已核准或退回；stock_changed：點數後庫存有變動",
             "content": {
               "application/json": {
                 "schema": {
@@ -5463,7 +5463,7 @@
     "/api/stocktakes/{id}/approval": {
       "post": {
         "summary": "覆核通過並調整庫存",
-        "description": "ERP-S025；不可是送出人。鎖單並依商品 id 鎖庫存；任一品項帳上庫存與送出時快照不同即整張回 409，不調整。通過後庫存改為實盤數量並寫入 stock_adjustments；標記找不到的品項不調整。已核准者重送回傳原結果。交易期限五秒。",
+        "description": "ERP-S025；不可是送出人或填過數量的人。鎖單並依商品 id 鎖庫存；任一品項帳上庫存與點數時快照不同即整張回 409，不調整。通過後庫存改為實盤數量並寫入 stock_adjustments；標記找不到的品項不調整。已核准者重送回傳原結果。交易期限五秒。",
         "security": [
           {
             "bearerAuth": []
@@ -5521,7 +5521,7 @@
             }
           },
           "409": {
-            "description": "stocktake_state 不是待覆核；stock_changed 送出後庫存已變動",
+            "description": "stocktake_state 不是待覆核；stock_changed 點數後庫存已變動",
             "content": {
               "application/json": {
                 "schema": {
@@ -8206,7 +8206,8 @@
           "missing",
           "system_quantity",
           "difference",
-          "stock_after"
+          "stock_after",
+          "needs_recount"
         ],
         "properties": {
           "id": {
@@ -8239,7 +8240,7 @@
               "null"
             ],
             "pattern": "^-?[0-9]+$",
-            "description": "送出當下的帳上庫存；盤點中為 null"
+            "description": "點數當下的帳上庫存；盤點中為 null"
           },
           "difference": {
             "type": [
@@ -8256,6 +8257,10 @@
             ],
             "pattern": "^-?[0-9]+$",
             "description": "覆核通過後的庫存；未核准或找不到為 null"
+          },
+          "needs_recount": {
+            "type": "boolean",
+            "description": "盤點中，且點數後帳上庫存有變動，須重新盤點才能送出；不透露數量"
           }
         }
       },
