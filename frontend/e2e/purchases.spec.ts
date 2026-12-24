@@ -109,6 +109,9 @@ test('主管不能核准自己建立的採購單，檢視者不能建立',async(
  // 新單送出失敗時按「重新載入」，要回到剛建立的草稿。
  await manager.route('**/submission',route=>route.abort());await manager.getByRole('button',{name:'送出核准'}).click();
  await manager.getByRole('button',{name:'重新載入'}).click();await expect(manager.locator('.purchase-number')).toHaveText(/^PO-/);await expect(price).toHaveValue(original);
+ // 重新開啟已存的草稿再換供應商，一樣不可沿用前一家的進價。
+ await manager.reload();await expect(price).toHaveValue(original);await supplier.selectOption({label:other});await expect(price).toHaveValue('');
+ await supplier.selectOption({label:'日常包材供應'});await expect(price).toHaveValue(original);
  await manager.unroute('**/submission');await manager.getByRole('button',{name:'送出核准'}).click();
  await expect(manager.getByText('這張是你建立的，要由其他主管核准。')).toBeVisible();await expect(manager.getByRole('button',{name:'核准',exact:true})).toHaveCount(0);
  await login(viewer,'VIEWER');await viewer.goto('/#/purchases');await expect(viewer.getByRole('link',{name:/PO-/}).first()).toBeVisible();await expect(viewer.getByRole('link',{name:'建立採購單'})).toHaveCount(0);

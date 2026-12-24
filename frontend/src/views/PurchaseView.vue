@@ -47,7 +47,7 @@ function show(value:PurchaseOrder){
 }
 async function load(){
  loading.value=true;loadError.value='';error.value='';
- try{show((await api<{data:PurchaseOrder}>('/purchase-orders/'+(order.value?.id??props.id))).data);await findReceipt()}catch(e){loadError.value=describePurchaseError(e)}finally{loading.value=false}
+ try{show((await api<{data:PurchaseOrder}>('/purchase-orders/'+(order.value?.id??props.id))).data);await Promise.all([findReceipt(),recognizePrices()])}catch(e){loadError.value=describePurchaseError(e)}finally{loading.value=false}
 }
 /** 入庫單以採購單號作為供應商單號，用同一個號碼就能查回來，避免重複建立。 */
 async function findReceipt(){
@@ -67,6 +67,15 @@ async function fillPrices(){
   if(supplier!==form.value.supplier_id)return;
   applyPrices(form.value.lines,new Map((data.products??[]).map(p=>[p.product_id,Number(p.unit_price)])),autoPrices);
  }catch{/* 進價只是輔助，查不到就由使用者自行填寫。 */}
+}
+/** 重新開啟已存的採購單時，單價和目前供應商進價相同的視為系統帶入，之後換供應商才會跟著更新。 */
+async function recognizePrices(){
+ autoPrices.clear();if(!editable.value||!form.value.supplier_id)return;
+ try{
+  const {data}=await api<{data:{products:{product_id:number;unit_price:string}[]|null}}>('/suppliers/'+form.value.supplier_id);
+  const prices=new Map((data.products??[]).map(p=>[p.product_id,Number(p.unit_price)]));
+  for(const line of form.value.lines)if(line.unit_price!==''&&line.unit_price===prices.get(line.product_id))autoPrices.set(line.product_id,line.unit_price);
+ }catch{/* 查不到進價時，全部當成使用者自己填的。 */}
 }
 async function loadTransit(){
  try{const {data}=await api<InventoryOverviewResponse>('/inventory-overview?limit=100');transit.value=new Map((data??[]).map(p=>[p.id,p.in_transit]))}catch{/* 在途提醒查不到時不影響建單。 */}
@@ -167,7 +176,7 @@ onMounted(()=>{if(props.id)void load();else void fillPrices();if(can('inventory.
     <template v-else-if="deciding"><p v-if="ownOrder" class="muted">這張是你建立的，要由其他主管核准。</p><template v-else><UiButton class="purchase-reject" variant="secondary" size="large" :disabled="locked" :loading="busy==='rejection'" @click="reason='';comment='';rejecting=true">退回</UiButton><UiButton size="large" :disabled="locked" :loading="busy==='approval'" @click="approving=true">核准</UiButton></template></template>
     <p v-else-if="order?.status==='pending_approval'" class="muted">等待主管核准。</p>
     <a v-else-if="receipt" class="button" :href="'#/receipts/'+receipt.id">查看入庫單 {{receipt.number}}</a>
-    <p v-else-if="duplicated" class="muted">有好幾張入庫單都用了這個採購單號，請到<a href="#/receipts">入庫單</a>搜尋 {{order!.number}} 確認。</p>
+    <p v-else-if="duplicated" class="muted">有好幾張入庫單都用了這個採購單號，請到<a href="#/receipts">入庫單</a>篩選 {{order!.supplier_name}}，核對供應商單號 {{order!.number}}。</p>
     <UiButton v-else-if="order?.status==='approved'&&can('receipts.edit')" size="large" :disabled="locked" :loading="busy==='receipt'" @click="createReceipt">建立預計入庫單</UiButton>
     <p v-else-if="order?.status==='approved'" class="muted">已核准，等入庫人員建立入庫單。</p>
    </div>
