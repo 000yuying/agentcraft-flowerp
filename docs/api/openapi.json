@@ -4012,6 +4012,380 @@
           }
         }
       }
+    },
+    "/api/return-orders": {
+      "get": {
+        "summary": "取得退貨單列表",
+        "description": "依種類、供應商與建立日期（起迄日皆包含）篩選，日期與 id 同向排序，預設由新到舊。counts 為全部種類筆數；pagination.total 為篩選後筆數。列表不含明細。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "supplier",
+                "customer"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "supplier_id",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest"
+              ],
+              "default": "newest"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReturnOrder"
+                      }
+                    },
+                    "counts": {
+                      "$ref": "#/components/schemas/ReturnCounts"
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ],
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "per_page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "counts",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢參數不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "建立退貨單並回沖庫存",
+        "description": "僅入庫員。建立即完成：退供應商且 reason 非 oversent 的品項扣庫存（不得超過現有庫存，錯誤 return_exceeds_stock）；oversent 未入帳、不動庫存。指定原進貨單且該品項點收為 item_damaged 時，點收未加入可用庫存，退回也不扣庫存（disposition 為 direct）。指定原進貨單時，oversent 以外的歷次累計退貨量（含未入帳的損壞品）不得超過已點收數量（return_exceeds_original）；oversent 不計入也不受此上限。未指定原進貨單時無法判定是否入帳，一律依 reason 處理。客戶退回 resellable 回沖庫存，packaging_defect、scrap 不動庫存。全部品項在同一交易內處理，任一失敗整張回滾。同操作者同鍵同內容回原單，內容不同回 409。錯誤訊息：invalid_return、late_refund_reason_required（422）；return_exceeds_stock、return_exceeds_original、stock_limit（409）。五秒交易期限。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            },
+            "description": "8～128 位元組，前後不得含空白；同操作者同鍵同內容回傳原單，保留原鍵重試。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReturnOrder"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求格式無法解析",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "此帳號只能檢視",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到供應商、原進貨單、商品或儲位",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "原內容衝突、超過現有庫存、超過原進貨數量或庫存溢位",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求超過框架大小限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "欄位、品項或數量不合法，或超過鑑賞期未填原因",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/return-orders/{id}": {
+      "get": {
+        "summary": "取得退貨單與品項明細",
+        "description": "",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReturnOrder"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到指定資料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5950,6 +6324,336 @@
             }
           }
         }
+      },
+      "ReturnOrderLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "product_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "box_damaged",
+              "quality_defect",
+              "oversent",
+              "other",
+              "resellable",
+              "packaging_defect",
+              "scrap"
+            ],
+            "description": "退供應商：外箱破損、品質不良、供應商多送、其他；客戶退回（檢驗結果）：可再售、包裝瑕疵、報廢。"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "deducted",
+              "direct",
+              "restock",
+              "return_to_supplier",
+              "scrap"
+            ],
+            "description": "由 reason 與原進貨單點收品況推得：deducted 已扣庫存；direct 未入帳直接退回（不動庫存），用於 oversent 及點收為 item_damaged 的品項；restock 可再售回儲位並回沖庫存；return_to_supplier 包裝瑕疵轉退供應商、scrap 報廢，兩者都不動庫存。"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location_code": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "折讓（退供應商）或退款（客戶退回）金額，新臺幣整數元。"
+          },
+          "stock_delta": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$",
+            "description": "此品項對庫存的增減；扣庫存為負、回沖為正、未動庫存為 0。"
+          },
+          "stock_after": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id",
+          "product_id",
+          "sku",
+          "name",
+          "quantity",
+          "reason",
+          "disposition",
+          "location_id",
+          "location_code",
+          "amount",
+          "stock_delta",
+          "stock_after"
+        ]
+      },
+      "ReturnOrder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string",
+            "description": "退供應商 RTV-YYYYMMDD-NNNN；客戶退回 RMA-YYYYMMDD-NNNN（台北日期）。"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "supplier",
+              "customer"
+            ]
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "supplier_name": {
+            "type": "string"
+          },
+          "receipt_order_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receipt_order_number": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "original_reference": {
+            "type": "string"
+          },
+          "original_shipped_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "over_trial_period": {
+            "type": "boolean",
+            "description": "出貨日起算超過 7 天（以台北日期計）。"
+          },
+          "late_refund_reason": {
+            "type": "string"
+          },
+          "pickup_method": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "line_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "total_amount": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnOrderLine"
+            },
+            "description": "僅單筆查詢與建立回應含明細。"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "supplier_id",
+          "supplier_name",
+          "receipt_order_id",
+          "receipt_order_number",
+          "customer_name",
+          "original_reference",
+          "original_shipped_on",
+          "over_trial_period",
+          "late_refund_reason",
+          "pickup_method",
+          "note",
+          "created_at",
+          "line_count",
+          "total_quantity",
+          "total_amount"
+        ]
+      },
+      "ReturnCounts": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "supplier": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "customer": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "all",
+          "supplier",
+          "customer"
+        ]
+      },
+      "ReturnInput": {
+        "type": "object",
+        "description": "kind=supplier：需 supplier_id，可選 receipt_order_id（須為同供應商、已點收的入庫單，品項須在該單內，oversent 以外的累計退貨量不得超過原單已點收數量；退回點收時已損壞的商品請務必指定，才不會扣到良品庫存）；不得帶客戶欄位。kind=customer：需 customer_name，不得帶 supplier_id／receipt_order_id；original_shipped_on 超過 7 天時必須填 late_refund_reason。",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "supplier",
+              "customer"
+            ]
+          },
+          "supplier_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "receipt_order_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "customer_name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "original_reference": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "original_shipped_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "late_refund_reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "pickup_method": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "商品不可重複；依商品識別碼正規化後比對冪等內容。",
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "box_damaged",
+                    "quality_defect",
+                    "oversent",
+                    "other",
+                    "resellable",
+                    "packaging_defect",
+                    "scrap"
+                  ],
+                  "description": "退供應商：外箱破損、品質不良、供應商多送、其他；客戶退回（檢驗結果）：可再售、包裝瑕疵、報廢。"
+                },
+                "location_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "儲位；reason=resellable 時必填。"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "default": 0
+                }
+              },
+              "required": [
+                "product_id",
+                "quantity",
+                "reason"
+              ]
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "lines"
+        ]
       }
     }
   }

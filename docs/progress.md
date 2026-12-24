@@ -221,3 +221,11 @@ ERP-S039 審查修正（2026-12-23）：登入改在同一交易鎖住帳號、�
 `feat/ERP-S049-negative-stock-guard` 盤點所有改動 `products.stock` 的路徑：develop 目前只有入庫（`POST /api/receipts`、`POST /api/receipt-orders/{id}/receive`）與示範資料指令，沒有任何扣庫存的 API；資料庫在建立資料表時就有 `products.stock >= 0` CHECK。本次新增共用扣庫存防線 `actions.IssueStock`（依商品 ID 順序 `for update` 鎖定、任一品項不足整張擋下、不扣任何品項）與唯讀預覽 `POST /api/stock-checks`（回每個品項帳上可用、本次數量、扣完後、`ok／low_stock／insufficient`），OpenAPI 只追加一個路徑與三個 schema。不需新 migration，示範資料重建後最低庫存為 0。
 
 臨時 PostgreSQL 18.3 容器：`go test ./... -count=1` 除前端未建置的 `TestProductPhotosServed`、`TestHomeAndNotFound` 外通過；另建 `_concurrency` 資料庫實跑真實多連線測試（四連線搶 5 個、各扣 2 個，兩成功兩擋下、庫存停在 1），拿掉鎖定時該測試失敗。`go vet`、`gofmt -l`、兩項規範檢查通過。出貨、調撥、報廢等單據 API 尚未存在，接上防線、擋下事件寫入異常儀表板與操作紀錄、409 錯誤格式待後續工單與本人決定。未 commit、push；Portal 待派工者同步。詳見 [ERP-S049](ai/ERP-S049.md)。
+
+## ERP-S035 退貨後端（2026-12-22）
+
+`feat/ERP-S035-returns-backend` 新增退貨單 API：`GET /api/return-orders`、`GET /api/return-orders/{id}`、`POST /api/return-orders`（Idempotency-Key）。退供應商（可關聯原進貨單、累計退貨量不超過原點收數量）與客戶退回（依檢驗結果回儲位／轉退供應商／報廢）在同一交易內處理庫存回沖並留下每項 stock_delta／stock_after。新增 `return_orders`、`return_order_lines`，已納入示範重置。只做後端、OpenAPI 與測試；批號、客戶退回對原出貨單的數量核對、主任核可與處理進度因系統尚無對應資料或角色，列為待決定，見 [ERP-S035](ai/ERP-S035.md)。
+
+ERP-S035 審查修正（2026-12-23）：未入帳的多送退回不再佔用已點收商品的可退數量；已入帳退貨的上限不變。多送數量沒有資料可核對，列為待人決定。詳見 [ERP-S035](ai/ERP-S035.md)。
+
+ERP-S035 審查修正之二（2026-12-23）：原進貨單點收為品項損壞的商品沒有入帳，指定該單退回時不再扣良品庫存，但仍受點收數量限制。沒有指定原單時無法判定，列為待人決定。後端完整測試全數通過，略過 0。詳見 [ERP-S035](ai/ERP-S035.md)。
