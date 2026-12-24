@@ -68,6 +68,15 @@ export function parseItems(query:string):{supplier:number;lines:DraftLine[]}{
  return {supplier:Number.isSafeInteger(supplier)&&supplier>0?supplier:0,lines};
 }
 
+/** 帶入供應商進價；auto 記住哪些單價是系統帶入的，換供應商時只更新這些，不動使用者自己填的。 */
+export function applyPrices(lines:DraftLine[],prices:Map<number,number>,auto:Map<number,number>){
+ for(const line of lines){
+  if(line.unit_price!==''&&line.unit_price!==auto.get(line.product_id))continue;
+  const price=prices.get(line.product_id);line.unit_price=price??'';
+  if(price===undefined)auto.delete(line.product_id);else auto.set(line.product_id,price);
+ }
+}
+
 const messages:Record<string,string>={
  purchase_forbidden:'目前職位不能建立或修改採購單。',not_creator:'只有建立人可以修改或送出這張採購單。',approval_forbidden:'目前職位不能核准或退回採購單。',
  self_approval:'不能核准或退回自己建立的採購單，請由其他主管處理。',approval_limit_exceeded:'總額超過你的核准上限，這張單需要更高權限的主管核准。',

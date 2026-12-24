@@ -9,14 +9,14 @@ import UiNotice from '../components/ui/UiNotice.vue';
 import {ApiError,type InventoryOverviewResponse,type Order} from '../api';
 import {formatNumber as fmt,dateTime} from '../lib/inventory';
 import {offline} from '../lib/network';
-import {MAX_LINES,describePurchaseError,eventLabels,parseItems,purchaseBody,reasonLabels,rejectionReasons,statusLabels,statusTones,totals,validatePurchase,type DraftLine,type PurchaseOrder} from '../lib/purchases';
+import {MAX_LINES,applyPrices,describePurchaseError,eventLabels,parseItems,purchaseBody,reasonLabels,rejectionReasons,statusLabels,statusTones,totals,validatePurchase,type DraftLine,type PurchaseOrder} from '../lib/purchases';
 import {api,can,workspace as w} from '../workspace';
 
 const props=defineProps<{id:number;query:string}>();
 interface Form {supplier_id:number;urgent:boolean;expected_date:string;note:string;lines:DraftLine[]}
 const initial=parseItems(props.query);
 const form=ref<Form>({supplier_id:w.suppliers.some(s=>s.id===initial.supplier)?initial.supplier:0,urgent:false,expected_date:'',note:'',lines:initial.lines.length?initial.lines:[{product_id:0,quantity:1,unit_price:''}]});
-const order=ref<PurchaseOrder|null>(null),receipt=ref<Order|null>(null),transit=ref(new Map<number,string>());
+const order=ref<PurchaseOrder|null>(null),receipt=ref<Order|null>(null),duplicated=ref(false),transit=ref(new Map<number,string>());
 const loading=ref(props.id>0),busy=ref(''),error=ref(''),stale=ref(false),loadError=ref(''),saved=ref('');
 const rejecting=ref(false),reason=ref(''),comment=ref(''),approving=ref(false);
 const me=w.session!.user.id;
@@ -36,7 +36,7 @@ const steps=computed(()=>{
  return [
   {title:'建立採購單',note:o?`${o.created_by_name} · ${dateTime(o.created_at)}`:'填好供應商、數量與單價',done:submitted},
   {title:'主管核准',note:o?.status==='approved'?`${o.decided_by_name} · ${dateTime(o.decided_at!)}`:o?.status==='rejected'?`${o.decided_by_name} 已退回 · ${dateTime(o.decided_at!)}`:'不能核准自己建立的採購單',done:o?.status==='approved'},
-  {title:'建立預計入庫單',note:receipt.value?receipt.value.number:'核准後，由入庫人員建立並點收',done:!!receipt.value},
+  {title:'建立預計入庫單',note:receipt.value?receipt.value.number:'核准後，由入庫人員建立並點收',done:!!receipt.value||duplicated.value},
  ];
 });
 const currentStep=computed(()=>steps.value.findIndex(step=>!step.done));
@@ -47,22 +47,25 @@ function show(value:PurchaseOrder){
 }
 async function load(){
  loading.value=true;loadError.value='';error.value='';
- try{show((await api<{data:PurchaseOrder}>('/purchase-orders/'+props.id)).data);await findReceipt()}catch(e){loadError.value=describePurchaseError(e)}finally{loading.value=false}
+ try{show((await api<{data:PurchaseOrder}>('/purchase-orders/'+(order.value?.id??props.id))).data);await findReceipt()}catch(e){loadError.value=describePurchaseError(e)}finally{loading.value=false}
 }
 /** 入庫單以採購單號作為供應商單號，用同一個號碼就能查回來，避免重複建立。 */
 async function findReceipt(){
  if(order.value?.status!=='approved'||!can('receipts.view'))return;
+ duplicated.value=false;
  try{receipt.value=(await api<{data:Order}>('/receipt-orders/lookup?code='+encodeURIComponent(order.value.number))).data}
- catch(e){if(!(e instanceof ApiError)||e.status!==404)throw e;receipt.value=null}
+ catch(e){if(!(e instanceof ApiError)||![404,409].includes(e.status))throw e;receipt.value=null;duplicated.value=e.status===409}
 }
-/** 帶入這家供應商的進價；已填的單價不覆蓋。 */
+const autoPrices=new Map<number,number>();
+/** 換供應商時，先清掉前一家帶入的進價，避免查不到新進價時沿用舊的。 */
+function changeSupplier(){applyPrices(form.value.lines,new Map(),autoPrices);void fillPrices()}
+/** 帶入這家供應商的進價；使用者自己填的單價不覆蓋。 */
 async function fillPrices(){
  const supplier=form.value.supplier_id;if(!supplier)return;
  try{
   const {data}=await api<{data:{products:{product_id:number;unit_price:string}[]|null}}>('/suppliers/'+supplier);
   if(supplier!==form.value.supplier_id)return;
-  const prices=new Map((data.products??[]).map(p=>[p.product_id,Number(p.unit_price)]));
-  for(const line of form.value.lines)if(line.unit_price==='')line.unit_price=prices.get(line.product_id)??'';
+  applyPrices(form.value.lines,new Map((data.products??[]).map(p=>[p.product_id,Number(p.unit_price)])),autoPrices);
  }catch{/* 進價只是輔助，查不到就由使用者自行填寫。 */}
 }
 async function loadTransit(){
@@ -100,7 +103,7 @@ function decide(kind:'approval'|'rejection'){
 }
 function createReceipt(){
  void run('receipt',async()=>{
-  await findReceipt();if(receipt.value){saved.value='這張採購單已經有入庫單了。';return}
+  await findReceipt();if(duplicated.value)return;if(receipt.value){saved.value='這張採購單已經有入庫單了。';return}
   const o=order.value!;
   receipt.value=(await api<{data:Order}>('/receipt-orders','POST',{supplier_id:o.supplier_id,supplier_reference:o.number,note:o.note,lines:o.lines!.map(l=>({product_id:l.product_id,expected_quantity:Number(l.quantity)}))},'purchase-order-'+o.id)).data;
   saved.value=`已建立預計入庫單 ${receipt.value.number}。`;
@@ -123,7 +126,7 @@ onMounted(()=>{if(props.id)void load();else void fillPrices();if(can('inventory.
    <UiNotice v-if="order?.status==='rejected'" tone="bad" :title="'退回原因：'+(rejectionReasons[order.rejection_reason??'']??'其他')">{{order.rejection_comment||'沒有補充說明。'}}</UiNotice>
 
    <div v-if="editable" class="purchase-fields">
-    <label>供應商＊<select v-model.number="form.supplier_id" :disabled="!!busy" @change="fillPrices"><option :value="0" disabled>請選擇供應商</option><option v-for="s in suppliers" :key="s.id" :value="s.id">{{s.name}}{{s.status==='watch'?'（觀察中）':''}}</option></select></label>
+    <label>供應商＊<select v-model.number="form.supplier_id" :disabled="!!busy" @change="changeSupplier"><option :value="0" disabled>請選擇供應商</option><option v-for="s in suppliers" :key="s.id" :value="s.id">{{s.name}}{{s.status==='watch'?'（觀察中）':''}}</option></select></label>
     <label>預計到貨<input v-model="form.expected_date" type="date" :disabled="!!busy"></label>
     <label class="check"><input v-model="form.urgent" type="checkbox" :disabled="!!busy">急件</label>
    </div>
@@ -164,6 +167,7 @@ onMounted(()=>{if(props.id)void load();else void fillPrices();if(can('inventory.
     <template v-else-if="deciding"><p v-if="ownOrder" class="muted">這張是你建立的，要由其他主管核准。</p><template v-else><UiButton class="purchase-reject" variant="secondary" size="large" :disabled="locked" :loading="busy==='rejection'" @click="reason='';comment='';rejecting=true">退回</UiButton><UiButton size="large" :disabled="locked" :loading="busy==='approval'" @click="approving=true">核准</UiButton></template></template>
     <p v-else-if="order?.status==='pending_approval'" class="muted">等待主管核准。</p>
     <a v-else-if="receipt" class="button" :href="'#/receipts/'+receipt.id">查看入庫單 {{receipt.number}}</a>
+    <p v-else-if="duplicated" class="muted">有好幾張入庫單都用了這個採購單號，請到<a href="#/receipts">入庫單</a>搜尋 {{order!.number}} 確認。</p>
     <UiButton v-else-if="order?.status==='approved'&&can('receipts.edit')" size="large" :disabled="locked" :loading="busy==='receipt'" @click="createReceipt">建立預計入庫單</UiButton>
     <p v-else-if="order?.status==='approved'" class="muted">已核准，等入庫人員建立入庫單。</p>
    </div>

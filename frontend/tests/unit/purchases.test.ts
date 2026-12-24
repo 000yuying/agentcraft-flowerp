@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {ApiError,request} from '../../src/api.ts';
-import {describePurchaseError,groupBySupplier,parseItems,purchaseBody,totals,validatePurchase} from '../../src/lib/purchases.ts';
+import {applyPrices,describePurchaseError,groupBySupplier,parseItems,purchaseBody,totals,validatePurchase} from '../../src/lib/purchases.ts';
 
 test('採購金額與後端相同：稅額四捨五入，未填完的品項不計',()=>{
  assert.deepEqual(totals([{product_id:1,quantity:30,unit_price:380},{product_id:2,quantity:1,unit_price:10},{product_id:3,quantity:5,unit_price:''}]),{subtotal:11410,tax:571,total:11981});
@@ -40,4 +40,11 @@ test('錯誤代碼轉成看得懂的說明，非 JSON 也有訊息',async()=>{
    await assert.rejects(request('/purchase-orders/1/approval','t','POST',{}),error=>{assert.ok(error instanceof ApiError);assert.match(describePurchaseError(error),pattern);return true});
   }
  }finally{globalThis.fetch=original}
+});
+
+test('換供應商只更新系統帶入的進價，保留自己填的單價',()=>{
+ const auto=new Map<number,number>(),lines=[{product_id:1,quantity:1,unit_price:'' as const},{product_id:2,quantity:1,unit_price:50}] as Parameters<typeof applyPrices>[0];
+ applyPrices(lines,new Map([[1,120],[2,30]]),auto);assert.deepEqual(lines.map(l=>l.unit_price),[120,50]);
+ applyPrices(lines,new Map([[2,40]]),auto);assert.deepEqual(lines.map(l=>l.unit_price),['',50]);
+ applyPrices(lines,new Map([[1,110]]),auto);assert.deepEqual(lines.map(l=>l.unit_price),[110,50]);
 });

@@ -87,6 +87,10 @@ test('缺貨商品採購、主管退回與核准、建立入庫單',async({brows
  await manager.getByRole('button',{name:'建立預計入庫單'}).click();
  const link=manager.getByRole('link',{name:/查看入庫單 IN-/});await expect(link).toBeVisible();await check(manager,'done',project);
  await manager.reload();await expect(link).toBeVisible();await expect(manager.getByRole('button',{name:'建立預計入庫單'})).toHaveCount(0);
+ // 兩張入庫單用了同一個採購單號時，採購單仍要打得開，也不能再重複建立。
+ await manager.route('**/receipt-orders/lookup*',route=>route.fulfill({status:409,contentType:'application/json',body:'{"message":"ambiguous"}'}));
+ await manager.reload();await expect(manager.getByText('有好幾張入庫單都用了這個採購單號')).toBeVisible();await expect(manager.getByRole('button',{name:'建立預計入庫單'})).toHaveCount(0);
+ await manager.unroute('**/receipt-orders/lookup*');await manager.reload();
  await link.click();await expect(manager.getByRole('heading',{name:/^IN-/})).toBeVisible();await expect(manager.getByText(number,{exact:true})).toBeVisible();
  await manager.context().close();await buyer.context().close();
 });
@@ -96,7 +100,16 @@ test('主管不能核准自己建立的採購單，檢視者不能建立',async(
  const manager=await(await browser.newContext({viewport})).newPage(),viewer=await(await browser.newContext({viewport})).newPage();
  await login(manager,'MANAGER');await manager.goto('/#/purchases/new');
  await manager.getByLabel('供應商＊').selectOption({label:'日常包材供應'});await manager.getByLabel('第 1 列商品').selectOption({label:'紙吸管'});
- await expect(manager.getByLabel('第 1 列單價')).not.toHaveValue('');await manager.getByRole('button',{name:'送出核准'}).click();
+ const price=manager.getByLabel('第 1 列單價'),supplier=manager.getByLabel('供應商＊');await expect(price).not.toHaveValue('');const original=await price.inputValue();
+ // 換供應商不可沿用前一家帶入的進價；自己填的單價則保留。
+ const other=(await supplier.locator('option:not([disabled])').allTextContents()).find(name=>name!=='日常包材供應')!;
+ await supplier.selectOption({label:other});await expect(price).toHaveValue('');await price.fill('77');
+ await supplier.selectOption({label:'日常包材供應'});await expect(price).toHaveValue('77');
+ await price.fill('');await supplier.selectOption({label:other});await supplier.selectOption({label:'日常包材供應'});await expect(price).toHaveValue(original);
+ // 新單送出失敗時按「重新載入」，要回到剛建立的草稿。
+ await manager.route('**/submission',route=>route.abort());await manager.getByRole('button',{name:'送出核准'}).click();
+ await manager.getByRole('button',{name:'重新載入'}).click();await expect(manager.locator('.purchase-number')).toHaveText(/^PO-/);await expect(price).toHaveValue(original);
+ await manager.unroute('**/submission');await manager.getByRole('button',{name:'送出核准'}).click();
  await expect(manager.getByText('這張是你建立的，要由其他主管核准。')).toBeVisible();await expect(manager.getByRole('button',{name:'核准',exact:true})).toHaveCount(0);
  await login(viewer,'VIEWER');await viewer.goto('/#/purchases');await expect(viewer.getByRole('link',{name:/PO-/}).first()).toBeVisible();await expect(viewer.getByRole('link',{name:'建立採購單'})).toHaveCount(0);
  await viewer.goto('/#/purchases/new');await expect(viewer.getByText('目前職位不能建立採購單')).toBeVisible();
