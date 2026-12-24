@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"app/support/permissions"
 	"app/support/scraps"
 	"go.laravel.com/db"
 )
@@ -55,14 +56,10 @@ func RegisterScrap(ctx context.Context, actor int64, key string, in ScrapInput) 
 		return Scrap{}, ErrScrapInput
 	}
 	return db.TransactionValue(ctx, func(ctx context.Context) (Scrap, error) {
-		user, err := db.SelectOne[struct{ Role string }](ctx, "select inventory_role as role from users where id = ?", actor)
-		if err != nil {
+		if err := requirePermission(ctx, actor, permissions.Scraps, permissions.Edit, ErrScrapForbidden); err != nil {
 			return Scrap{}, err
 		}
-		if user.Role != "operator" {
-			return Scrap{}, ErrScrapForbidden
-		}
-		if _, err = db.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended(?, 0))", "scrap:"+key+":"+strconv.FormatInt(actor, 10)); err != nil {
+		if _, err := db.Exec(ctx, "select pg_advisory_xact_lock(hashtextextended(?, 0))", "scrap:"+key+":"+strconv.FormatInt(actor, 10)); err != nil {
 			return Scrap{}, err
 		}
 		previous, err := db.Select[Scrap](ctx, ScrapSelect+" where s.user_id = ? and s.idempotency_key = ?", actor, key)

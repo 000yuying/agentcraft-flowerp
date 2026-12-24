@@ -13,6 +13,7 @@ import (
 	"unicode/utf8"
 
 	"app/support/inventory"
+	"app/support/permissions"
 	rules "app/support/returnorders"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -145,7 +146,7 @@ func CreateReturnOrder(ctx context.Context, actor int64, key string, input Retur
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return db.TransactionValue(ctx, func(ctx context.Context) (ReturnOrder, error) {
-		if err := orderOperator(ctx, actor); err != nil {
+		if err := requirePermission(ctx, actor, permissions.Returns, permissions.Edit, ErrReceiptForbidden); err != nil {
 			return ReturnOrder{}, err
 		}
 		if len(key) < 8 || len(key) > 128 || strings.TrimSpace(key) != key {

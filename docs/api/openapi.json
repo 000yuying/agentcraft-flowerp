@@ -3905,7 +3905,7 @@
     "/api/stock-checks": {
       "post": {
         "summary": "出庫前負庫存檢查（預覽）",
-        "description": "ERP-S049。送出出貨、調撥、報廢、退供應商等會扣庫存的單據前，預覽每個品項扣完後的帳上庫存。只讀不寫、不上鎖，任何登入者皆可呼叫；結果僅供畫面提示，實際送出時由扣庫存交易在鎖定商品列後重新檢查，任一品項會變成負數就整張擋下。帳上可用只算已入帳庫存，在途（待入庫）數量不計入。",
+        "description": "ERP-S049。送出出貨、調撥、報廢、退供應商等會扣庫存的單據前，預覽每個品項扣完後的帳上庫存。只讀不寫、不上鎖；結果僅供畫面提示，實際送出時由扣庫存交易在鎖定商品列後重新檢查，任一品項會變成負數就整張擋下。帳上可用只算已入帳庫存，在途（待入庫）數量不計入。",
         "security": [
           {
             "bearerAuth": []
@@ -3921,6 +3921,7 @@
             }
           }
         },
+        "x-required-permission": "inventory.view",
         "responses": {
           "200": {
             "description": "檢查完成；allowed 為 false 表示至少一個品項會變成負數，整張不可送出",
@@ -3952,6 +3953,16 @@
           },
           "401": {
             "description": "未登入或憑證無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
             "content": {
               "application/json": {
                 "schema": {
@@ -4091,6 +4102,7 @@
             }
           }
         ],
+        "x-required-permission": "returns.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -4150,6 +4162,16 @@
               }
             }
           },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "查詢參數不合法",
             "content": {
@@ -4174,7 +4196,7 @@
       },
       "post": {
         "summary": "建立退貨單並回沖庫存",
-        "description": "僅入庫員。建立即完成：退供應商且 reason 非 oversent 的品項扣庫存（不得超過現有庫存，錯誤 return_exceeds_stock）；oversent 未入帳、不動庫存。指定原進貨單且該品項點收為 item_damaged 時，點收未加入可用庫存，退回也不扣庫存（disposition 為 direct）。指定原進貨單時，oversent 以外的歷次累計退貨量（含未入帳的損壞品）不得超過已點收數量（return_exceeds_original）；oversent 不計入也不受此上限。未指定原進貨單時無法判定是否入帳，一律依 reason 處理。客戶退回 resellable 回沖庫存，packaging_defect、scrap 不動庫存。全部品項在同一交易內處理，任一失敗整張回滾。同操作者同鍵同內容回原單，內容不同回 409。錯誤訊息：invalid_return、late_refund_reason_required（422）；return_exceeds_stock、return_exceeds_original、stock_limit（409）。五秒交易期限。",
+        "description": "建立即完成：退供應商且 reason 非 oversent 的品項扣庫存（不得超過現有庫存，錯誤 return_exceeds_stock）；oversent 未入帳、不動庫存。指定原進貨單且該品項點收為 item_damaged 時，點收未加入可用庫存，退回也不扣庫存（disposition 為 direct）。指定原進貨單時，oversent 以外的歷次累計退貨量（含未入帳的損壞品）不得超過已點收數量（return_exceeds_original）；oversent 不計入也不受此上限。未指定原進貨單時無法判定是否入帳，一律依 reason 處理。客戶退回 resellable 回沖庫存，packaging_defect、scrap 不動庫存。全部品項在同一交易內處理，任一失敗整張回滾。同操作者同鍵同內容回原單，內容不同回 409。錯誤訊息：invalid_return、late_refund_reason_required（422）；return_exceeds_stock、return_exceeds_original、stock_limit（409）。五秒交易期限。",
         "security": [
           {
             "bearerAuth": []
@@ -4243,7 +4265,7 @@
             }
           },
           "403": {
-            "description": "此帳號只能檢視",
+            "description": "目前職位沒有這項權限（receipt_forbidden）",
             "content": {
               "application/json": {
                 "schema": {
@@ -4312,7 +4334,8 @@
               }
             }
           }
-        }
+        },
+        "x-required-permission": "returns.edit"
       }
     },
     "/api/return-orders/{id}": {
@@ -4335,6 +4358,7 @@
             }
           }
         ],
+        "x-required-permission": "returns.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -4356,6 +4380,16 @@
           },
           "401": {
             "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
             "content": {
               "application/json": {
                 "schema": {
@@ -4390,7 +4424,7 @@
     "/api/scraps": {
       "get": {
         "summary": "取得報廢單列表",
-        "description": "依商品、原因與建立日期（資料庫時區，起迄日皆包含）篩選，由新到舊。summary 為篩選後的筆數與報廢總數量；檢視者亦可讀取。",
+        "description": "依商品、原因與建立日期（資料庫時區，起迄日皆包含）篩選，由新到舊。summary 為篩選後的筆數與報廢總數量。",
         "security": [
           {
             "bearerAuth": []
@@ -4449,6 +4483,7 @@
             }
           }
         ],
+        "x-required-permission": "scraps.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -4522,6 +4557,16 @@
               }
             }
           },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "查詢參數不合法",
             "content": {
@@ -4546,7 +4591,7 @@
       },
       "post": {
         "summary": "登記報廢並扣庫存",
-        "description": "同一交易內扣除庫存並寫入報廢單；庫存不足回 409 且不變動。登記當下即扣庫存，是否改為核准後才扣待本人決定。僅 operator 可登記。",
+        "description": "同一交易內扣除庫存並寫入報廢單；庫存不足回 409 且不變動。登記當下即扣庫存，是否改為核准後才扣待本人決定。",
         "security": [
           {
             "bearerAuth": []
@@ -4575,6 +4620,7 @@
             }
           }
         },
+        "x-required-permission": "scraps.edit",
         "responses": {
           "200": {
             "description": "建立或重送同一筆報廢單",
@@ -4615,7 +4661,7 @@
             }
           },
           "403": {
-            "description": "沒有報廢權限（scrap_forbidden）",
+            "description": "目前職位沒有這項權限（scrap_forbidden）",
             "content": {
               "application/json": {
                 "schema": {
@@ -4706,6 +4752,7 @@
             }
           }
         ],
+        "x-required-permission": "scraps.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -4727,6 +4774,16 @@
           },
           "401": {
             "description": "未登入或憑證無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
             "content": {
               "application/json": {
                 "schema": {
@@ -4761,7 +4818,7 @@
     "/api/stocktakes": {
       "get": {
         "summary": "盤點單列表",
-        "description": "ERP-S025；登入者皆可查詢。列表不含明細；依建立時間新到舊。",
+        "description": "ERP-S025；列表不含明細；依建立時間新到舊。",
         "security": [
           {
             "bearerAuth": []
@@ -4802,6 +4859,7 @@
             }
           }
         ],
+        "x-required-permission": "stocktakes.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -4858,6 +4916,16 @@
               }
             }
           },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "422": {
             "description": "查詢參數不合法",
             "content": {
@@ -4882,7 +4950,7 @@
       },
       "post": {
         "summary": "建立盤點單",
-        "description": "ERP-S025；僅 operator。指定儲位與要盤的商品（1～100 項，不可重複），建立後為盤點中。同操作者同冪等鍵同內容回傳原單，不同內容回 409。",
+        "description": "ERP-S025；指定儲位與要盤的商品（1～100 項，不可重複），建立後為盤點中。同操作者同冪等鍵同內容回傳原單，不同內容回 409。",
         "security": [
           {
             "bearerAuth": []
@@ -4901,6 +4969,7 @@
             "description": "8～128 位元組，前後不得含空白；同操作者同鍵同內容回傳原單，保留原鍵重試。"
           }
         ],
+        "x-required-permission": "stocktakes.edit",
         "responses": {
           "200": {
             "description": "成功",
@@ -4921,7 +4990,7 @@
             }
           },
           "403": {
-            "description": "stocktake_forbidden：此帳號不能盤點",
+            "description": "目前職位沒有這項權限（stocktake_forbidden）",
             "content": {
               "application/json": {
                 "schema": {
@@ -5026,7 +5095,7 @@
     "/api/stocktakes/{id}": {
       "get": {
         "summary": "盤點單明細",
-        "description": "ERP-S025；登入者皆可查詢。盤點中（counting）時 system_quantity、difference、difference_count 一律為 null（盲盤）；送出後才顯示。",
+        "description": "ERP-S025；盤點中（counting）時 system_quantity、difference、difference_count 一律為 null（盲盤）；送出後才顯示。",
         "security": [
           {
             "bearerAuth": []
@@ -5043,6 +5112,7 @@
             }
           }
         ],
+        "x-required-permission": "stocktakes.view",
         "responses": {
           "200": {
             "description": "成功",
@@ -5064,6 +5134,16 @@
           },
           "401": {
             "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
             "content": {
               "application/json": {
                 "schema": {
@@ -5098,7 +5178,7 @@
     "/api/stocktakes/{id}/lines/{line}": {
       "put": {
         "summary": "填寫單一品項實盤數量",
-        "description": "ERP-S025；僅 operator、僅盤點中。counted_quantity（0～1,000,000）與 missing=true（找不到這項）二擇一；可重複修改，以最後一次為準。回傳整張盤點單。",
+        "description": "ERP-S025；僅盤點中可改。counted_quantity（0～1,000,000）與 missing=true（找不到這項）二擇一；可重複修改，以最後一次為準。回傳整張盤點單。",
         "security": [
           {
             "bearerAuth": []
@@ -5124,6 +5204,7 @@
             }
           }
         ],
+        "x-required-permission": "stocktakes.edit",
         "responses": {
           "200": {
             "description": "成功",
@@ -5144,7 +5225,7 @@
             }
           },
           "403": {
-            "description": "stocktake_forbidden",
+            "description": "目前職位沒有這項權限（stocktake_forbidden）",
             "content": {
               "application/json": {
                 "schema": {
@@ -5249,7 +5330,7 @@
     "/api/stocktakes/{id}/submission": {
       "post": {
         "summary": "送出盤點覆核",
-        "description": "ERP-S025；僅 operator。所有品項都已填數量或標記找不到才可送出；送出當下快照帳上庫存為 system_quantity，不調整庫存。已送出者重送回傳原結果。",
+        "description": "ERP-S025；所有品項都已填數量或標記找不到才可送出；送出當下快照帳上庫存為 system_quantity，不調整庫存。已送出者重送回傳原結果。",
         "security": [
           {
             "bearerAuth": []
@@ -5266,6 +5347,7 @@
             }
           }
         ],
+        "x-required-permission": "stocktakes.edit",
         "responses": {
           "200": {
             "description": "成功",
@@ -5286,7 +5368,7 @@
             }
           },
           "403": {
-            "description": "stocktake_forbidden",
+            "description": "目前職位沒有這項權限（stocktake_forbidden）",
             "content": {
               "application/json": {
                 "schema": {
@@ -5381,7 +5463,7 @@
     "/api/stocktakes/{id}/approval": {
       "post": {
         "summary": "覆核通過並調整庫存",
-        "description": "ERP-S025；僅列於 stocktake_reviewers 的帳號，且不可是送出人。鎖單並依商品 id 鎖庫存；任一品項帳上庫存與送出時快照不同即整張回 409，不調整。通過後庫存改為實盤數量並寫入 stock_adjustments；標記找不到的品項不調整。已核准者重送回傳原結果。交易期限五秒。",
+        "description": "ERP-S025；不可是送出人。鎖單並依商品 id 鎖庫存；任一品項帳上庫存與送出時快照不同即整張回 409，不調整。通過後庫存改為實盤數量並寫入 stock_adjustments；標記找不到的品項不調整。已核准者重送回傳原結果。交易期限五秒。",
         "security": [
           {
             "bearerAuth": []
@@ -5398,6 +5480,7 @@
             }
           }
         ],
+        "x-required-permission": "stocktakes.approve",
         "responses": {
           "200": {
             "description": "成功",
@@ -5540,6 +5623,7 @@
             }
           }
         ],
+        "x-required-permission": "stocktakes.approve",
         "responses": {
           "200": {
             "description": "成功",

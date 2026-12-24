@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"app/support/inventory"
+	"app/support/permissions"
 	orders "app/support/receiptorders"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -98,28 +99,6 @@ func FindStocktake(ctx context.Context, id int64) (Stocktake, error) {
 	return s, err
 }
 
-func stocktakeOperator(ctx context.Context, actor int64) error {
-	user, err := db.SelectOne[struct{ Role string }](ctx, "select inventory_role as role from users where id=?", actor)
-	if err != nil {
-		return err
-	}
-	if user.Role != "operator" {
-		return ErrStocktakeForbidden
-	}
-	return nil
-}
-
-func stocktakeReviewer(ctx context.Context, actor int64) error {
-	rows, err := db.Select[struct{ UserID int64 }](ctx, "select user_id from stocktake_reviewers where user_id=?", actor)
-	if err != nil {
-		return err
-	}
-	if len(rows) == 0 {
-		return ErrStocktakeForbidden
-	}
-	return nil
-}
-
 func lockStocktake(ctx context.Context, id int64) (Stocktake, error) {
 	locked, err := db.Select[struct{ ID int64 }](ctx, "select id from stocktakes where id=? for update", id)
 	if err != nil {
@@ -135,7 +114,7 @@ func CreateStocktake(ctx context.Context, actor int64, key string, input Stockta
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return db.TransactionValue(ctx, func(ctx context.Context) (Stocktake, error) {
-		if err := stocktakeOperator(ctx, actor); err != nil {
+		if err := requirePermission(ctx, actor, permissions.Stocktakes, permissions.Edit, ErrStocktakeForbidden); err != nil {
 			return Stocktake{}, err
 		}
 		if len(key) < 8 || len(key) > 128 || strings.TrimSpace(key) != key {
@@ -209,7 +188,7 @@ func RecordCount(ctx context.Context, actor, id, lineID int64, input CountInput)
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return db.TransactionValue(ctx, func(ctx context.Context) (Stocktake, error) {
-		if err := stocktakeOperator(ctx, actor); err != nil {
+		if err := requirePermission(ctx, actor, permissions.Stocktakes, permissions.Edit, ErrStocktakeForbidden); err != nil {
 			return Stocktake{}, err
 		}
 		if input.Missing == (input.CountedQuantity != nil) || (input.CountedQuantity != nil && (*input.CountedQuantity < 0 || *input.CountedQuantity > inventory.MaxReceiptQuantity)) {
@@ -241,7 +220,7 @@ func SubmitStocktake(ctx context.Context, actor, id int64) (Stocktake, error) {
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return db.TransactionValue(ctx, func(ctx context.Context) (Stocktake, error) {
-		if err := stocktakeOperator(ctx, actor); err != nil {
+		if err := requirePermission(ctx, actor, permissions.Stocktakes, permissions.Edit, ErrStocktakeForbidden); err != nil {
 			return Stocktake{}, err
 		}
 		s, err := lockStocktake(ctx, id)
@@ -268,7 +247,7 @@ func SubmitStocktake(ctx context.Context, actor, id int64) (Stocktake, error) {
 }
 
 func lockForReview(ctx context.Context, actor, id int64, input ReviewInput, done string) (Stocktake, bool, error) {
-	if err := stocktakeReviewer(ctx, actor); err != nil {
+	if err := requirePermission(ctx, actor, permissions.Stocktakes, permissions.Approve, ErrStocktakeForbidden); err != nil {
 		return Stocktake{}, false, err
 	}
 	if utf8.RuneCountInString(input.Comment) > 500 {

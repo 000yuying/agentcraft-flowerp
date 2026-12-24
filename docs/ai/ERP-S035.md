@@ -7,7 +7,7 @@
 - 工單 ERP-S035、設計稿「ERPReturns」（退供應商 RTV 與客戶退回 RMA 兩種情境）。
 - 範圍只含後端、OpenAPI 與測試；不含前端、Portal，不 commit、不 push。
 
-## API（皆須 Bearer，POST 僅入庫員）
+## API（皆須 Bearer，查詢需 `returns.view`，POST 需 `returns.edit`）
 
 | 方法與路徑 | 說明 |
 | --- | --- |

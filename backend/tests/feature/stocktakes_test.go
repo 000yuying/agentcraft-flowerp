@@ -25,15 +25,15 @@ type stocktakeEnv struct {
 	products []int64
 }
 
-// stocktakeFixture 建立盤點員、覆核人（另一個 operator，並列入 stocktake_reviewers）、一個儲位與三項庫存 10、20、30 的商品。
+// stocktakeFixture 建立盤點員（入庫員）、覆核人（倉管主任）、一個儲位與三項庫存 10、20、30 的商品。
 func stocktakeFixture(t *testing.T) stocktakeEnv {
 	t.Helper()
 	client := tests.New(t)
 	ctx := client.Context()
 	env := stocktakeEnv{ctx: ctx, client: client, counter: client.Create(factories.User), reviewer: client.Create(factories.User)}
 	for _, query := range []string{
-		fmt.Sprintf("update users set inventory_role='operator' where id in (%d,%d)", env.counter.ID, env.reviewer.ID),
-		fmt.Sprintf("insert into stocktake_reviewers(user_id) values (%d)", env.reviewer.ID),
+		fmt.Sprintf("update users set inventory_role='operator' where id=%d", env.counter.ID),
+		fmt.Sprintf("update users set inventory_role='manager' where id=%d", env.reviewer.ID),
 	} {
 		if _, err := db.Exec(ctx, query); err != nil {
 			t.Fatal(err)
@@ -201,7 +201,7 @@ func TestStocktakeBlindCountSubmitAndApproveAdjustsStock(t *testing.T) {
 
 func TestStocktakeReviewGuards(t *testing.T) {
 	e := stocktakeFixture(t)
-	if _, err := db.Exec(e.ctx, "insert into stocktake_reviewers(user_id) values (?)", e.counter.ID); err != nil {
+	if _, err := db.Exec(e.ctx, "update users set inventory_role='manager' where id=?", e.counter.ID); err != nil {
 		t.Fatal(err)
 	}
 	s := e.countAll(t, e.create(t, "count-key-020"), []*int64{quantity(11), quantity(20), quantity(30)})
@@ -316,7 +316,6 @@ func TestDemoResetClearsStocktakes(t *testing.T) {
 	for _, query := range []string{
 		"insert into storage_locations(code,zone) values ('VISITOR-LOC','訪客儲位')",
 		"insert into products(sku,name,stock) values ('VISITOR-COUNT','訪客盤點商品',3)",
-		fmt.Sprintf("insert into stocktake_reviewers(user_id) values (%d)", visitor.ID),
 		fmt.Sprintf("insert into stocktakes(number,location_id,created_by,idempotency_key) select 'VISITOR-CNT',id,%d,'visitor-count-key' from storage_locations where code='VISITOR-LOC'", visitor.ID),
 		"insert into stocktake_lines(stocktake_id,product_id,counted_quantity,system_quantity) select s.id,p.id,2,3 from stocktakes s,products p where p.sku='VISITOR-COUNT'",
 		fmt.Sprintf("insert into stock_adjustments(stocktake_line_id,product_id,user_id,quantity,stock_before,stock_after) select id,product_id,%d,-1,3,2 from stocktake_lines", visitor.ID),
@@ -326,7 +325,7 @@ func TestDemoResetClearsStocktakes(t *testing.T) {
 		}
 	}
 	client.Command("inventory:demo-reset").AssertSuccessful()
-	for _, table := range []string{"stocktakes", "stocktake_lines", "stock_adjustments", "stocktake_reviewers"} {
+	for _, table := range []string{"stocktakes", "stocktake_lines", "stock_adjustments"} {
 		client.AssertDatabaseCount(table, 0)
 	}
 	client.AssertDatabaseMissing("users", db.Values{"email": visitor.Email})

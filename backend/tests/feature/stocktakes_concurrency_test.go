@@ -57,6 +57,8 @@ func TestStocktakeCreateConcurrentConnectionsWithReceiving(t *testing.T) {
 			{"delete from stocktake_lines where stocktake_id in (select id from stocktakes where created_by=?)", actor},
 			{"delete from stocktakes where created_by=?", actor},
 			{"delete from stock_receipts where user_id=?", actor},
+			{"delete from receipt_order_batch_lines where batch_id in (select id from receipt_order_batches where user_id=?)", actor},
+			{"delete from receipt_order_batches where user_id=?", actor},
 			{"delete from receipt_order_lines where order_id in (select id from receipt_orders where user_id=?)", actor},
 			{"delete from receipt_orders where user_id=?", actor},
 			{"delete from products where id=?", first},
