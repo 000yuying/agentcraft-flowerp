@@ -16,4 +16,5 @@ var All = []db.Migration{
 	{Name: "2026_12_23_000043_create_receipt_batches", Run: createReceiptBatches},
 	{Name: "2026_12_23_000044_drop_personal_approvers", Run: dropPersonalApprovers},
 	{Name: "2026_12_22_000001_create_return_orders", Run: createReturnOrders},
+	{Name: "2026_12_22_000001_create_stock_scraps", Run: createStockScraps},
 }
