@@ -11,6 +11,7 @@ import (
 	"go.laravel.com/db"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func orderFixture(t *testing.T) (context.Context, int64, int64, []int64, int64) {
@@ -289,7 +290,7 @@ func TestOrderListFiltersPaginationAndValidation(t *testing.T) {
 	if !newest.Data[0].CreatedAt.After(first.Data[0].CreatedAt) {
 		t.Fatal("新舊排序未生效")
 	}
-	day, err := db.SelectOne[struct{ Day string }](client.Context(), "select to_char(created_at,'YYYY-MM-DD') as day from receipt_orders where id=?", first.Data[0].ID)
+	day, err := db.SelectOne[struct{ Day string }](client.Context(), "select to_char(created_at at time zone 'Asia/Taipei','YYYY-MM-DD') as day from receipt_orders where id=?", first.Data[0].ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,8 +298,9 @@ func TestOrderListFiltersPaginationAndValidation(t *testing.T) {
 	if len(sameDay.Data) == 0 {
 		t.Fatal("起迄日應包含指定日期")
 	}
+	taipei := time.FixedZone("Asia/Taipei", 8*60*60)
 	for _, o := range sameDay.Data {
-		if o.CreatedAt.Format("2006-01-02") != day.Day {
+		if o.CreatedAt.In(taipei).Format("2006-01-02") != day.Day {
 			t.Fatal("日期區間篩選不正確")
 		}
 	}
