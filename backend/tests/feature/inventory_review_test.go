@@ -57,6 +57,33 @@ func TestReturnAfterMixedConditionBatchesDeductsOnlyStockedQuantity(t *testing.T
 	}
 }
 
+// 外箱破損的貨有入帳，用這個原因退回時要先扣有入帳的件數。
+func TestBoxDamagedReturnUsesStockedQuantityFirst(t *testing.T) {
+	ctx, actor, supplier, products, location := orderFixture(t)
+	order, err := actions.CreateReceiptOrder(ctx, actor, "box-batches-001", expectedInput(supplier, products[:1]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := order.Lines[0].ID
+	for i, b := range []actions.ReceivedLine{received(line, 3, location, "box_damaged"), received(line, 2, location, "item_damaged")} {
+		if _, err = actions.ReceiveBatch(ctx, actor, order.ID, fmt.Sprintf("box-batch-00%d", i), batchInput(b)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f := returnFixtureData{ctx: ctx, actor: actor, supplier: supplier, products: products, location: location, receipt: order}
+	for i, tc := range []struct {
+		quantity, stock int64
+		reason          string
+	}{{2, 11, "box_damaged"}, {2, 10, "box_damaged"}, {1, 10, "quality_defect"}} {
+		if _, err = actions.CreateReturnOrder(ctx, actor, fmt.Sprintf("box-return-00%d", i), supplierReturn(f, actions.ReturnLineInput{ProductID: products[0], Quantity: tc.quantity, Reason: tc.reason})); err != nil {
+			t.Fatal(err)
+		}
+		if got := stockOf(t, ctx, products[0]); got != tc.stock {
+			t.Fatalf("第 %d 次退回後庫存應為 %d，實際 %d", i+1, tc.stock, got)
+		}
+	}
+}
+
 // 點數後、送出前進貨，不可把進貨量蓋掉；只需重盤有變動的品項。
 func TestStocktakeRecountsLinesChangedAfterCounting(t *testing.T) {
 	e := stocktakeFixture(t)

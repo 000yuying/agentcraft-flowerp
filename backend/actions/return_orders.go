@@ -213,8 +213,8 @@ func CreateReturnOrder(ctx context.Context, actor int64, key string, input Retur
 
 // checkSupplierReturn 確認供應商存在，並在指定原進貨單時核對供應商相符、品項屬於該單，
 // 且多送以外的累計退貨量不超過原單已點收數量；多送不在點收數量內，不佔也不受這個額度限制。
-// 回傳各商品還沒退回的損壞件數：分批點收時每批品況可以不同，損壞的那幾批沒有加入可用庫存，
-// 退回時先算這些，不可扣庫存；超過的部分才扣。
+// 回傳各商品這次不扣庫存的件數上限：分批點收時每批品況可以不同，損壞的那幾批沒有加入可用庫存，
+// 退回這些時不可扣庫存。外箱破損的貨有入帳，所以這個原因先算有入帳的件數，其他原因先算損壞件數。
 // 先鎖住進貨單避免並行重複退貨。
 func checkSupplierReturn(ctx context.Context, input ReturnInput) (map[int64]int64, error) {
 	supplier, err := db.Select[struct{ ID int64 }](ctx, "select id from suppliers where id=?", input.SupplierID)
@@ -265,7 +265,12 @@ func checkSupplierReturn(ctx context.Context, input ReturnInput) (map[int64]int6
 		if returned.Quantity+line.Quantity > original[0].Received {
 			return nil, ErrReturnExceedsOriginal
 		}
-		unstocked[line.ProductID] = max(0, original[0].Damaged-returned.Direct)
+		direct := max(0, original[0].Damaged-returned.Direct)
+		if line.Reason == "box_damaged" {
+			stocked := original[0].Received - original[0].Damaged - (returned.Quantity - returned.Direct)
+			direct = max(0, line.Quantity-max(0, stocked))
+		}
+		unstocked[line.ProductID] = direct
 	}
 	return unstocked, nil
 }
