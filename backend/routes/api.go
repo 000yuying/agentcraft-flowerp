@@ -9,6 +9,8 @@ import (
 	"app/handlers/members"
 	"app/handlers/memberstatuses"
 	"app/handlers/orderreceipts"
+	"app/handlers/picklistcompletions"
+	"app/handlers/picklists"
 	"app/handlers/purchaseorderapprovals"
 	"app/handlers/purchaseorderrejections"
 	"app/handlers/purchaseorders"
@@ -17,6 +19,8 @@ import (
 	"app/handlers/receiptorders"
 	"app/handlers/roles"
 	"app/handlers/sessions"
+	"app/handlers/shippingorderprints"
+	"app/handlers/shippingorders"
 	"app/handlers/similarsuppliers"
 	"app/handlers/suppliers"
 	"app/models"
@@ -64,6 +68,13 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Via(inventory.User), can(permissions.Members, permissions.View)).Get("/members", members.Index)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Members, permissions.Edit)).Put("/members/{id}/role", memberroles.Update)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Members, permissions.Edit)).Put("/members/{id}/status", memberstatuses.Update)
+	route.Middleware(auth.Via(inventory.User), can(permissions.Shipping, permissions.View)).Get("/shipping-orders", shippingorders.Index)
+	route.Middleware(auth.Via(inventory.User), can(permissions.Shipping, permissions.View)).Get("/shipping-orders/{id}", shippingorders.Show)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Shipping, permissions.Edit)).Post("/shipping-orders", shippingorders.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Shipping, permissions.Edit)).Post("/shipping-orders/print", shippingorderprints.Store)
+	route.Middleware(auth.Via(inventory.User), can(permissions.Shipping, permissions.View)).Get("/pick-lists/{id}", picklists.Show)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Shipping, permissions.Edit)).Post("/pick-lists", picklists.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Shipping, permissions.Edit)).Post("/pick-lists/{id}/complete", picklistcompletions.Store)
 }
 
 // WritesPerIPPerMinute 限制每個訪客 IP 的登入後寫入次數。框架對已登入者依 user ID 計數，
@@ -101,6 +112,8 @@ func deniedCode(feature permissions.Feature, action permissions.Action) string {
 		return "purchase_forbidden"
 	case feature == permissions.Suppliers:
 		return "supplier_forbidden"
+	case feature == permissions.Shipping:
+		return "shipping_forbidden"
 	}
 	return "permission_denied"
 }
