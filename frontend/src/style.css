@@ -992,3 +992,9 @@ input[type=checkbox] {
 svg.lucide{width:16px;height:16px;flex:none;vertical-align:middle}
 .icon-button svg.lucide{width:20px;height:20px}
 .drawer-close svg.lucide{width:16px;height:16px}
+
+/* ERP-S032：採購單待核准張數 */
+.nav-count{padding:0 8px;border-radius:10px;font:700 12px/20px var(--ac-font-mono);background:var(--ac-brand);color:var(--ac-brand-text)}
+@media(max-width:639px){.nav-count{margin-left:auto}}
+/* 日期、勾選框等原生控制項跟著深色 */
+:root[data-theme=dark]{color-scheme:dark}
