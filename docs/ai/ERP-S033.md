@@ -20,7 +20,7 @@ develop 上**沒有任何銷售訂單或出庫資料**，只有入庫。沒有�
 | 冷藏品排最後 | 商品沒有溫層屬性，只依儲位代碼排序 |
 | 印表機、紙張、列印波次 | 屬前端／裝置（ERP-S034） |
 
-## API（皆須 Bearer；POST 僅入庫員，沿用每 IP 每分鐘 60 次寫入限制）
+## API（皆須 Bearer；權限依職位：查詢 `shipping.view`、寫入 `shipping.edit`；沿用每 IP 每分鐘 60 次寫入限制）
 
 | 方法與路徑 | 說明 |
 |---|---|
@@ -32,7 +32,7 @@ develop 上**沒有任何銷售訂單或出庫資料**，只有入庫。沒有�
 | GET /api/pick-lists/{id} | 揀貨單列印資料 |
 | POST /api/pick-lists/{id}/complete | 整張回報揀貨完成 |
 
-錯誤：401 未登入、403 檢視者寫入、404 不存在、409 狀態不符或同鍵不同內容、422 輸入不合法。契約見 `docs/api/openapi.json`。
+錯誤：401 未登入、403 職位沒有權限、404 不存在、409 狀態不符或同鍵不同內容、422 輸入不合法。契約見 `docs/api/openapi.json`。
 
 ## 狀態與防重複
 
@@ -45,7 +45,7 @@ develop 上**沒有任何銷售訂單或出庫資料**，只有入庫。沒有�
 
 ## 檔案
 
-- `backend/actions/shipping.go`、`backend/handlers/shipping/shipping.go`
+- `backend/actions/shipping.go`、`backend/handlers/`（`shippingorders`、`shippingorderprints`、`picklists`、`picklistcompletions`）
 - `backend/database/migrations/2026_12_22_000033_create_shipping_orders.go`（`pick_lists`、`shipping_orders`、`shipping_order_lines`）
 - `backend/tests/feature/shipping_test.go`
 - 追加：`routes/api.go`、`migrations.go`、`inventory_demo_reset.go`（清除清單）、`docs/api/openapi.json`
@@ -77,4 +77,13 @@ develop 上**沒有任何銷售訂單或出庫資料**，只有入庫。沒有�
 3. 收件人、寄件資料是否要保存（屬個資，需定保存與遮蔽規則）？沒有前，出貨單只能當內部裝箱清單。
 4. 是否要逐項掃碼核對與缺貨回報，或另開工單？
 5. 儲位是否要改為獨立的商品儲位資料？冷藏排序需商品溫層欄位。
-6. 權限：目前入庫員可做全部寫入，揀貨員／出貨員職位待 ERP-S039。
+6. 權限：已改用職位權限，倉管主任、揀貨員、出貨員與入庫員可寫入。揀貨員與出貨員目前權限相同，是否要分開？
+
+## 併入 develop 與審查修正（2026-12-25）
+
+- 併入最新 `develop`（#41、#42）。衝突都是同處追加，兩邊內容全部保留；OpenAPI 以 JSON 三方合併後重新輸出。
+- 改用 ERP-S039 的職位權限：查詢 `shipping.view`、寫入 `shipping.edit`，已停用帳號一併擋下。職位對照測試補上 7 條路由。
+- 依 Codex 審查意見，把列印、揀貨單與揀貨完成拆成獨立的資源處理器；API 路徑與回應不變。
+- 驗證（postgres:18.3-alpine 臨時容器，`TZ=UTC`）：後端頂層 102 項全部通過，無略過，含並行測試；`go vet`、`gofmt`、兩項規範檢查通過。
+
+「待決定」各項仍待本人決定，決定前請勿合併。

@@ -1,5 +1,4 @@
-// Package shipping 提供出貨單、揀貨單的列印資料 API。
-package shipping
+package shippingorders
 
 import (
 	"errors"
@@ -71,7 +70,7 @@ func Show(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	order, err := actions.FindShippingOrder(r, int64(id))
-	return result(order, err)
+	return Result(order, err)
 }
 
 func Store(r *web.Request) *web.Response {
@@ -80,46 +79,11 @@ func Store(r *web.Request) *web.Response {
 		return web.Fail(err)
 	}
 	order, err := actions.CreateShippingOrder(r, models.CurrentUser(r).ID, r.Header.Get("Idempotency-Key"), input)
-	return result(order, err)
+	return Result(order, err)
 }
 
-func Print(r *web.Request) *web.Response {
-	input, err := r.Bind[actions.ShippingBatch]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	list, err := actions.PrintShippingOrders(r, models.CurrentUser(r).ID, input)
-	return result(list, err)
-}
-
-func ShowPickList(r *web.Request) *web.Response {
-	id, err := r.PathInt("id")
-	if err != nil {
-		return web.Fail(err)
-	}
-	list, err := actions.FindPickList(r, int64(id))
-	return result(list, err)
-}
-
-func StorePickList(r *web.Request) *web.Response {
-	input, err := r.Bind[actions.ShippingBatch]()
-	if err != nil {
-		return web.Fail(err)
-	}
-	list, err := actions.CreatePickList(r, models.CurrentUser(r).ID, r.Header.Get("Idempotency-Key"), input)
-	return result(list, err)
-}
-
-func CompletePickList(r *web.Request) *web.Response {
-	id, err := r.PathInt("id")
-	if err != nil {
-		return web.Fail(err)
-	}
-	list, err := actions.CompletePickList(r, models.CurrentUser(r).ID, int64(id))
-	return result(list, err)
-}
-
-func result(data any, err error) *web.Response {
+// Result 供出貨單與揀貨單的處理器共用同一組錯誤代碼。
+func Result(data any, err error) *web.Response {
 	switch {
 	case err == nil:
 		return web.JSON(map[string]any{"data": data})

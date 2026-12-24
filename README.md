@@ -89,9 +89,11 @@ go run . migrate
 go run . inventory:create-user
 ```
 
-依序輸入電子郵件、角色和兩次密碼：
+依序輸入電子郵件、職位和兩次密碼：
 
-- 角色輸入 `operator`（入庫員，可以建單與點收）或 `viewer`（檢視者，只能查詢）。
+- 職位輸入 `operator`（入庫員，可以建單與點收）或 `viewer`（檢視者，只能查詢）。
+- 要能調整其他人的職位，先用同一個指令建立第一位 `admin`（系統管理員）或 `manager`（倉管主任）；系統不會自動把既有帳號變成管理者。其餘職位代碼見 [職位與權限](docs/ai/ERP-S039.md)。
+- 目前網頁只支援 `operator` 和 `viewer`，其他職位要等 ERP-S040 前端完成，現在只能透過 API 使用。
 - 密碼至少 12 個字元、最多 72 位元組，輸入時畫面不會顯示。
 
 看到 `帳號已建立；請在入庫畫面登入。` 就代表成功；同一個電子郵件已經存在時會被拒絕，不會覆蓋原本的密碼或權限。
@@ -114,8 +116,8 @@ go run . inventory:seed-demo
 go run . inventory:seed-accounts
 ```
 
-看到 `operator@test.com（入庫員）、viewer@test.com（檢視者）已備妥；既有角色與密碼已更新。` 就代表成功。
-密碼只能用環境變數提供，不接受寫在指令後面；重跑會把這兩個帳號的角色與密碼更新成目前設定的值。
+看到 9 個職位的示範帳號（`<職位代碼>@test.com`，例如 `operator@test.com（入庫員）`）與 `已備妥；既有職位與密碼已更新。` 就代表成功。
+密碼只能用環境變數提供，不接受寫在指令後面；重跑會把這些帳號的職位與密碼更新成目前設定的值，停用中的也會恢復。
 
 **系統會擋下的情況：**
 
@@ -168,8 +170,8 @@ go run . inventory:demo-reset
 # 容器：docker compose --env-file deploy/.env -f deploy/compose.yaml run --rm app inventory:demo-reset
 ```
 
-看到 `示範資料已重置：商品 42 筆、入庫單 120 筆、示範帳號 2 個，耗時 … 秒。` 就代表完成。
-它會在同一個交易（全部成功或全部取消）裡清掉所有商品、供應商、儲位、單據、使用者與登入 Token，再放回示範資料與兩個示範帳號；資料表結構與 migration 紀錄不動。重置途中失敗會整筆取消，資料維持原狀；重置期間訪客仍能瀏覽舊資料，送出的寫入會稍候。
+看到 `示範資料已重置：商品 42 筆、入庫單 120 筆、示範帳號 9 個，耗時 … 秒。` 就代表完成。
+它會在同一個交易（全部成功或全部取消）裡清掉所有商品、供應商、儲位、單據、使用者與登入 Token，再放回示範資料與每個職位各一個示範帳號；資料表結構與 migration 紀錄不動。重置途中失敗會整筆取消，資料維持原狀；重置期間訪客仍能瀏覽舊資料，送出的寫入會稍候。
 
 **系統會擋下的情況（以非零結束碼結束，並說明原因）：**
 
@@ -177,7 +179,7 @@ go run . inventory:demo-reset
 - 資料庫名稱沒有獨立的 `demo` 分段（例如 `flowerp_demo` 可以，`flowerpdemo`、`flowerp_test` 都不行）。
 - 沒有設定 `FLOWERP_DEMO_PASSWORD`，或少於 12 個字元。
 
-其他保護：示範站大家共用同一組帳號，所以登入後的建單與點收改成**依訪客 IP** 計算，每個 IP 每分鐘最多 60 次，超過回 429，不會因為一個人狂按而擋到其他訪客。系統目前沒有修改密碼、建立或停用使用者的網頁或 API，訪客無法改掉示範帳號。
+其他保護：示範站大家共用同一組帳號，所以登入後的建單與點收改成**依訪客 IP** 計算，每個 IP 每分鐘最多 60 次，超過回 429，不會因為一個人狂按而擋到其他訪客。系統沒有修改密碼或建立使用者的 API；示範模式下，調整職位與停用帳號的 API 會拒絕更動這些共用的示範帳號。
 
 ### 用 Docker 容器執行（選用）
 
@@ -257,7 +259,7 @@ Docker 是把程式連同執行環境打包成「容器」的工具，方便搬�
 - 目前是個人作品，聚焦入庫流程，不是完整的 ERP。
 - 已部署公開示範站：經 Cloudflare Tunnel 對外、資料每小時重置、登入頁公開入庫員與檢視者兩組示範帳號（部署步驟見 Infrastructure Repo 的部署手冊）。沒有正式營運環境。
 - 儲位只記在點收紀錄上；還沒有「每個儲位各有多少庫存」、儲位容量或儲位格管理。
-- 數量只能是整數；點收確認後不能修改原單，也還不能分批點收。
+- 數量只能是整數；點收確認後不能修改原單，畫面也還不能分批點收（後端 API 已提供，見 [ERP-S043](docs/ai/ERP-S043.md)）。
 - 掃描只支援會輸入文字的掃描槍，還不能用手機相機掃條碼。
 - 選單中的「供應商」「報表」還在規劃中，目前點不開。
 - 示範站使用共用 PostgreSQL 與 HTTPS（由 Cloudflare 處理）。合併到 develop 或 main 後，GitHub Actions 會自動建置容器映像並推到 GHCR（GitHub 的容器映像倉庫）；合併到 develop 後會自動部署到示範／測試站（dev）；正式站（prod）只能從 main 由本人在 Actions 手動觸發。設定見 [`release.yml`](.github/workflows/release.yml)。
@@ -289,7 +291,7 @@ Docker 是把程式連同執行環境打包成「容器」的工具，方便搬�
 | 兩個人同時點收，互相覆蓋 | 庫存更新與入庫紀錄放在同一個交易（全部成功或全部取消）；用 `FOR UPDATE` 鎖住商品與單據 | [`receipts.go`](backend/actions/receipts.go)、[`receipt_orders.go`](backend/actions/receipt_orders.go) |
 | 照單入帳會讓帳面和現場不同 | 分開記錄預計量、實收量、儲位與品況；品項損壞不增加庫存 | [`receipt_orders.go`](backend/actions/receipt_orders.go) |
 | 送出後結果不明，使用者不知道能不能重送 | 送出前把內容依操作者存在 sessionStorage（分頁暫存空間），結果不明時保留原內容供重試 | [`workspace.ts`](frontend/src/workspace.ts)、[`CreateOrderView.vue`](frontend/src/views/CreateOrderView.vue)、[`ReceivingView.vue`](frontend/src/views/ReceivingView.vue) |
-| 只靠隱藏按鈕擋不住沒有權限的人 | 建單與點收在後端檢查是否為 operator | [`receipts.go`](backend/actions/receipts.go)、[`receipt_orders.go`](backend/actions/receipt_orders.go) |
+| 只靠隱藏按鈕擋不住沒有權限的人 | 每個 API 都宣告需要的權限，每次請求依資料庫目前的職位檢查；漏宣告時測試會失敗 | [`permissions.go`](backend/support/permissions/permissions.go)、[`api.go`](backend/routes/api.go) |
 | API 文件和實際程式不一致 | 測試雙向比對 OpenAPI 規格與正式路由的路徑與方法 | [`openapi.json`](docs/api/openapi.json)、[`openapi_contract_test.go`](backend/tests/feature/openapi_contract_test.go) |
 | 示範帳號被誤建到正式資料庫 | 密碼只從環境變數讀取；正式環境（未開示範模式）、非本機且名稱不像示範／測試的資料庫一律拒絕 | [`inventory_accounts.go`](backend/commands/inventory_accounts.go) |
 | 放在 Tunnel 後面時所有訪客看起來是同一個 IP，一人連錯就讓大家都不能登入 | `TRUSTED_PROXIES` 只信任指定代理送來的 X-Forwarded-For；登入後寫入另依真實 IP 限流 | [`app.go`](backend/bootstrap/app.go)、[`api.go`](backend/routes/api.go) |

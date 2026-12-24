@@ -120,13 +120,16 @@ func Store(r *web.Request) *web.Response {
 	return Result(o, err)
 }
 func Result(o actions.Order, err error) *web.Response {
-	if err == nil {
-		return web.JSON(map[string]any{"data": o})
+	if err != nil {
+		return Failure(err)
 	}
+	return web.JSON(map[string]any{"data": o})
+}
+func Failure(err error) *web.Response {
 	switch {
 	case errors.Is(err, actions.ErrReceiptForbidden):
 		return web.Abortf(403, "receipt_forbidden")
-	case errors.Is(err, actions.ErrReceiptConflict), errors.Is(err, actions.ErrOrderAmbiguous):
+	case errors.Is(err, actions.ErrReceiptConflict), errors.Is(err, actions.ErrOrderAmbiguous), errors.Is(err, actions.ErrOrderHasBatches), errors.Is(err, actions.ErrOrderClosed), errors.Is(err, actions.ErrOverReceipt):
 		return web.Abortf(409, "%s", err.Error())
 	case errors.Is(err, actions.ErrOrderInput), errors.Is(err, actions.ErrReceiptKey):
 		return web.Abortf(422, "invalid_order")
@@ -136,17 +139,6 @@ func Result(o actions.Order, err error) *web.Response {
 		return web.Abortf(409, "stock_limit")
 	}
 	return web.Fail(err)
-}
-func Suppliers(r *web.Request) *web.Response {
-	rows, err := db.Select[struct {
-		ID   int64  `json:"id"`
-		Code string `json:"code"`
-		Name string `json:"name"`
-	}](r, "select id,code,name from suppliers order by code")
-	if err != nil {
-		return web.Fail(err)
-	}
-	return web.JSON(map[string]any{"data": rows})
 }
 func Locations(r *web.Request) *web.Response {
 	rows, err := db.Select[struct {

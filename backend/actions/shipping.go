@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"app/support/inventory"
+	"app/support/permissions"
 	orders "app/support/receiptorders"
 	"go.laravel.com/date"
 	"go.laravel.com/db"
@@ -139,12 +140,8 @@ func shippingWrite[T any](ctx context.Context, actor int64, work func(context.Co
 	defer cancel()
 	return db.TransactionValue(ctx, func(ctx context.Context) (T, error) {
 		var zero T
-		user, err := db.SelectOne[struct{ Role string }](ctx, "select inventory_role as role from users where id=?", actor)
-		if err != nil {
+		if err := requirePermission(ctx, actor, permissions.Shipping, permissions.Edit, ErrShippingForbidden); err != nil {
 			return zero, err
-		}
-		if user.Role != "operator" {
-			return zero, ErrShippingForbidden
 		}
 		return work(ctx)
 	})

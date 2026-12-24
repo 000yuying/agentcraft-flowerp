@@ -11,6 +11,11 @@ func Number(now time.Time, id int64) string {
 	return fmt.Sprintf("IN-%s-%04d", now.In(Taipei).Format("20060102"), id)
 }
 
+// BatchNumber 是每批收貨的收貨單號。
+func BatchNumber(now time.Time, id int64) string {
+	return fmt.Sprintf("GRN-%s-%04d", now.In(Taipei).Format("20060102"), id)
+}
+
 type Day struct {
 	Date     string `json:"date"`
 	Quantity string `json:"quantity"`
