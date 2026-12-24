@@ -21,6 +21,7 @@ import (
 	"app/handlers/suppliers"
 	"app/models"
 	"app/support/permissions"
+	"app/handlers/stockchecks"
 	laravel "go.laravel.com"
 	"go.laravel.com/auth"
 	"go.laravel.com/config"
@@ -64,6 +65,17 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Via(inventory.User), can(permissions.Members, permissions.View)).Get("/members", members.Index)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Members, permissions.Edit)).Put("/members/{id}/role", memberroles.Update)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Members, permissions.Edit)).Put("/members/{id}/status", memberstatuses.Update)
+	route.Middleware(auth.Via(inventory.User)).Get("/products", inventory.Products)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/receipts", inventory.Store)
+	route.Middleware(auth.Via(inventory.User)).Get("/dashboard", dashboard.Index)
+	route.Middleware(auth.Via(inventory.User)).Get("/suppliers", receiptorders.Suppliers)
+	route.Middleware(auth.Via(inventory.User)).Get("/storage-locations", receiptorders.Locations)
+	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders", receiptorders.Index)
+	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders/lookup", receiptorders.Lookup)
+	route.Middleware(auth.Via(inventory.User)).Get("/receipt-orders/{id}", receiptorders.Show)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/receipt-orders", receiptorders.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP)).Post("/receipt-orders/{id}/receive", orderreceipts.Store)
+	route.Middleware(auth.Via(inventory.User)).Post("/stock-checks", stockchecks.Store)
 }
 
 // WritesPerIPPerMinute 限制每個訪客 IP 的登入後寫入次數。框架對已登入者依 user ID 計數，

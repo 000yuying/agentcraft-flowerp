@@ -3901,6 +3901,117 @@
           }
         }
       }
+    },
+    "/api/stock-checks": {
+      "post": {
+        "summary": "出庫前負庫存檢查（預覽）",
+        "description": "ERP-S049。送出出貨、調撥、報廢、退供應商等會扣庫存的單據前，預覽每個品項扣完後的帳上庫存。只讀不寫、不上鎖，任何登入者皆可呼叫；結果僅供畫面提示，實際送出時由扣庫存交易在鎖定商品列後重新檢查，任一品項會變成負數就整張擋下。帳上可用只算已入帳庫存，在途（待入庫）數量不計入。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockCheckInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "檢查完成；allowed 為 false 表示至少一個品項會變成負數，整張不可送出",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StockCheckResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求主體無法讀取或 JSON 格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或憑證無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "至少一個商品不存在（message 為 product_not_found）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "既有庫存資料不合法（message 為 stock_limit）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求主體或解析欄位超過框架限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "品項為 0 或超過 100 筆、商品重複、商品編號小於 1，或數量不在 1～1,000,000（message 為 invalid_stock_check）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5733,6 +5844,110 @@
               "active",
               "disabled"
             ]
+          }
+        }
+      },
+      "StockCheckInput": {
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "同一商品只能出現一次",
+            "items": {
+              "type": "object",
+              "required": [
+                "product_id",
+                "quantity"
+              ],
+              "properties": {
+                "product_id": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                },
+                "quantity": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 1000000
+                }
+              }
+            }
+          }
+        }
+      },
+      "StockCheckLine": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "sku",
+          "name",
+          "available",
+          "requested",
+          "after",
+          "reorder_level",
+          "status"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "available": {
+            "type": "string",
+            "description": "帳上可用庫存（十進位整數字串）"
+          },
+          "requested": {
+            "type": "string",
+            "description": "本次要扣的數量（十進位整數字串）"
+          },
+          "after": {
+            "type": "string",
+            "description": "扣完後庫存；不足時為負數字串，例如 -2"
+          },
+          "reorder_level": {
+            "type": "string",
+            "description": "安全存量（十進位整數字串）"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "low_stock",
+              "insufficient"
+            ],
+            "description": "ok 可出庫；low_stock 可出庫但扣完後小於或等於安全存量；insufficient 會變成負數，整張擋下"
+          }
+        }
+      },
+      "StockCheckResult": {
+        "type": "object",
+        "required": [
+          "allowed",
+          "lines"
+        ],
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "沒有任何 insufficient 品項時為 true"
+          },
+          "lines": {
+            "type": "array",
+            "description": "順序與請求相同",
+            "items": {
+              "$ref": "#/components/schemas/StockCheckLine"
+            }
           }
         }
       }
