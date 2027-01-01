@@ -3901,6 +3901,1850 @@
           }
         }
       }
+    },
+    "/api/stock-checks": {
+      "post": {
+        "summary": "出庫前負庫存檢查（預覽）",
+        "description": "ERP-S049。送出出貨、調撥、報廢、退供應商等會扣庫存的單據前，預覽每個品項扣完後的帳上庫存。只讀不寫、不上鎖；結果僅供畫面提示，實際送出時由扣庫存交易在鎖定商品列後重新檢查，任一品項會變成負數就整張擋下。帳上可用只算已入帳庫存，在途（待入庫）數量不計入。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StockCheckInput"
+              }
+            }
+          }
+        },
+        "x-required-permission": "inventory.view",
+        "responses": {
+          "200": {
+            "description": "檢查完成；allowed 為 false 表示至少一個品項會變成負數，整張不可送出",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/StockCheckResult"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求主體無法讀取或 JSON 格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或憑證無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "至少一個商品不存在（message 為 product_not_found）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "既有庫存資料不合法（message 為 stock_limit）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求主體或解析欄位超過框架限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "品項為 0 或超過 100 筆、商品重複、商品編號小於 1，或數量不在 1～1,000,000（message 為 invalid_stock_check）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/return-orders": {
+      "get": {
+        "summary": "取得退貨單列表",
+        "description": "依種類、供應商與建立日期（起迄日皆包含）篩選，日期與 id 同向排序，預設由新到舊。counts 為全部種類筆數；pagination.total 為篩選後筆數。列表不含明細。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "supplier",
+                "customer"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "supplier_id",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "newest",
+                "oldest"
+              ],
+              "default": "newest"
+            }
+          }
+        ],
+        "x-required-permission": "returns.view",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/ReturnOrder"
+                      }
+                    },
+                    "counts": {
+                      "$ref": "#/components/schemas/ReturnCounts"
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ],
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "per_page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "counts",
+                    "pagination"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢參數不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "建立退貨單並回沖庫存",
+        "description": "建立即完成：退供應商且 reason 非 oversent 的品項扣庫存（不得超過現有庫存，錯誤 return_exceeds_stock）；oversent 未入帳、不動庫存。指定原進貨單且該品項點收為 item_damaged 時，點收未加入可用庫存，退回也不扣庫存（disposition 為 direct）。指定原進貨單時，oversent 以外的歷次累計退貨量（含未入帳的損壞品）不得超過已點收數量（return_exceeds_original）；oversent 不計入也不受此上限。未指定原進貨單時無法判定是否入帳，一律依 reason 處理。客戶退回 resellable 回沖庫存，packaging_defect、scrap 不動庫存。全部品項在同一交易內處理，任一失敗整張回滾。同操作者同鍵同內容回原單，內容不同回 409。錯誤訊息：invalid_return、late_refund_reason_required（422）；return_exceeds_stock、return_exceeds_original、stock_limit（409）。五秒交易期限。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            },
+            "description": "8～128 位元組，前後不得含空白；同操作者同鍵同內容回傳原單，保留原鍵重試。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReturnInput"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReturnOrder"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求格式無法解析",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（receipt_forbidden）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到供應商、原進貨單、商品或儲位",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "原內容衝突、超過現有庫存、超過原進貨數量或庫存溢位",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求超過框架大小限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "欄位、品項或數量不合法，或超過鑑賞期未填原因",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "x-required-permission": "returns.edit"
+      }
+    },
+    "/api/return-orders/{id}": {
+      "get": {
+        "summary": "取得退貨單與品項明細",
+        "description": "",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "x-required-permission": "returns.view",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/ReturnOrder"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到指定資料",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scraps": {
+      "get": {
+        "summary": "取得報廢單列表",
+        "description": "依商品、原因與建立日期（資料庫時區，起迄日皆包含）篩選，由新到舊。summary 為篩選後的筆數與報廢總數量。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "product_id",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "query",
+            "name": "reason",
+            "schema": {
+              "$ref": "#/components/schemas/ScrapReason"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_from",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "date_to",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "x-required-permission": "scraps.view",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "summary",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Scrap"
+                      }
+                    },
+                    "summary": {
+                      "type": "object",
+                      "required": [
+                        "count",
+                        "quantity"
+                      ],
+                      "properties": {
+                        "count": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^[0-9]+$"
+                        }
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ],
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "per_page": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": 0
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或憑證無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢參數不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "登記報廢並扣庫存",
+        "description": "同一交易內扣除庫存並寫入報廢單；庫存不足回 409 且不變動。登記當下即扣庫存，是否改為核准後才扣待本人決定。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            },
+            "description": "8～128 位元組，前後不得含空白；同操作者同鍵同內容回傳原報廢單，不重複扣庫存。"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScrapInput"
+              }
+            }
+          }
+        },
+        "x-required-permission": "scraps.edit",
+        "responses": {
+          "200": {
+            "description": "建立或重送同一筆報廢單",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Scrap"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求主體無法讀取或格式錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或憑證無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（scrap_forbidden）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "商品不存在（scrap_not_found）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "冪等鍵內容衝突（idempotency_conflict）或報廢數量超過庫存（insufficient_stock）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求主體超過框架限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "輸入不符合規則（invalid_scrap）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/scraps/{id}": {
+      "get": {
+        "summary": "取得單一報廢單",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "x-required-permission": "scraps.view",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Scrap"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或憑證無效",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "找不到報廢單（scrap_not_found）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤；不回傳敏感細節",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stocktakes": {
+      "get": {
+        "summary": "盤點單列表",
+        "description": "ERP-S025；列表不含明細；依建立時間新到舊。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "counting",
+                "submitted",
+                "approved",
+                "rejected"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
+            }
+          }
+        ],
+        "x-required-permission": "stocktakes.view",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data",
+                    "counts",
+                    "pagination"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Stocktake"
+                      }
+                    },
+                    "counts": {
+                      "$ref": "#/components/schemas/StocktakeCounts"
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "required": [
+                        "page",
+                        "per_page",
+                        "total"
+                      ],
+                      "properties": {
+                        "page": {
+                          "type": "integer"
+                        },
+                        "per_page": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "查詢參數不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "建立盤點單",
+        "description": "ERP-S025；指定儲位與要盤的商品（1～100 項，不可重複），建立後為盤點中。同操作者同冪等鍵同內容回傳原單，不同內容回 409。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 128
+            },
+            "description": "8～128 位元組，前後不得含空白；同操作者同鍵同內容回傳原單，保留原鍵重試。"
+          }
+        ],
+        "x-required-permission": "stocktakes.edit",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Stocktake"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（stocktake_forbidden）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "stocktake_not_found：儲位或商品不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "idempotency_conflict：冪等鍵已用於不同內容",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_stocktake：欄位、品項或冪等鍵不合法",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求格式無法解析",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求超過框架大小限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求（依解析後的真實 IP 計數，不依帳號）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StocktakeInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stocktakes/{id}": {
+      "get": {
+        "summary": "盤點單明細",
+        "description": "ERP-S025；盤點中（counting）時 system_quantity、difference、difference_count 一律為 null（盲盤）；送出後才顯示。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "x-required-permission": "stocktakes.view",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Stocktake"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（permission_denied）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "stocktake_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stocktakes/{id}/lines/{line}": {
+      "put": {
+        "summary": "填寫單一品項實盤數量",
+        "description": "ERP-S025；僅盤點中可改。counted_quantity（0～1,000,000）與 missing=true（找不到這項）二擇一；可重複修改，以最後一次為準。回傳整張盤點單。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
+            "in": "path",
+            "name": "line",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "x-required-permission": "stocktakes.edit",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Stocktake"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（stocktake_forbidden）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "stocktake_not_found：盤點單或明細不存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "stocktake_state：已送出、核准或退回，不能修改",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_stocktake：數量不合法或兩者同時／皆未提供",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求格式無法解析",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求超過框架大小限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求（依解析後的真實 IP 計數，不依帳號）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StocktakeCountInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stocktakes/{id}/submission": {
+      "post": {
+        "summary": "送出盤點覆核",
+        "description": "ERP-S025；所有品項都已填數量或標記找不到才可送出；system_quantity 為點數當下的帳上庫存；點數後庫存有變動的品項（needs_recount）要先重新盤點，否則回 409。不調整庫存。已送出者重送回傳原結果。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "x-required-permission": "stocktakes.edit",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Stocktake"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "目前職位沒有這項權限（stocktake_forbidden）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "stocktake_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "stocktake_state：已核准或退回；stock_changed：點數後庫存有變動",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "stocktake_incomplete：還有品項沒盤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求格式無法解析",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求超過框架大小限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求（依解析後的真實 IP 計數，不依帳號）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stocktakes/{id}/approval": {
+      "post": {
+        "summary": "覆核通過並調整庫存",
+        "description": "ERP-S025；不可是送出人或填過數量的人。鎖單並依商品 id 鎖庫存；任一品項帳上庫存與點數時快照不同即整張回 409，不調整。通過後庫存改為實盤數量並寫入 stock_adjustments；標記找不到的品項不調整。已核准者重送回傳原結果。交易期限五秒。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "x-required-permission": "stocktakes.approve",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Stocktake"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "stocktake_forbidden 沒有覆核權限；stocktake_self_review 不能覆核自己送出的單",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "stocktake_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "stocktake_state 不是待覆核；stock_changed 點數後庫存已變動",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_stocktake：備註超過 500 字",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求格式無法解析",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求超過框架大小限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求（依解析後的真實 IP 計數，不依帳號）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StocktakeReviewInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stocktakes/{id}/rejection": {
+      "post": {
+        "summary": "覆核退回",
+        "description": "ERP-S025；權限同覆核通過。退回不調整庫存，且為終態；要重盤請另建盤點單。已退回者重送回傳原結果。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        ],
+        "x-required-permission": "stocktakes.approve",
+        "responses": {
+          "200": {
+            "description": "成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Stocktake"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "stocktake_forbidden 或 stocktake_self_review",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "stocktake_not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "stocktake_state：不是待覆核",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "invalid_stocktake：備註超過 500 字",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "請求格式無法解析",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "未登入或登入過期",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "請求超過框架大小限制",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "同一訪客 IP 每分鐘超過 60 次登入後寫入請求（依解析後的真實 IP 計數，不依帳號）",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "內部錯誤",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StocktakeReviewInput"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -5733,6 +7577,796 @@
               "active",
               "disabled"
             ]
+          }
+        }
+      },
+      "StockCheckInput": {
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "properties": {
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "description": "同一商品只能出現一次",
+            "items": {
+              "type": "object",
+              "required": [
+                "product_id",
+                "quantity"
+              ],
+              "properties": {
+                "product_id": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1
+                },
+                "quantity": {
+                  "type": "integer",
+                  "format": "int64",
+                  "minimum": 1,
+                  "maximum": 1000000
+                }
+              }
+            }
+          }
+        }
+      },
+      "StockCheckLine": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "sku",
+          "name",
+          "available",
+          "requested",
+          "after",
+          "reorder_level",
+          "status"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "available": {
+            "type": "string",
+            "description": "帳上可用庫存（十進位整數字串）"
+          },
+          "requested": {
+            "type": "string",
+            "description": "本次要扣的數量（十進位整數字串）"
+          },
+          "after": {
+            "type": "string",
+            "description": "扣完後庫存；不足時為負數字串，例如 -2"
+          },
+          "reorder_level": {
+            "type": "string",
+            "description": "安全存量（十進位整數字串）"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "low_stock",
+              "insufficient"
+            ],
+            "description": "ok 可出庫；low_stock 可出庫但扣完後小於或等於安全存量；insufficient 會變成負數，整張擋下"
+          }
+        }
+      },
+      "StockCheckResult": {
+        "type": "object",
+        "required": [
+          "allowed",
+          "lines"
+        ],
+        "properties": {
+          "allowed": {
+            "type": "boolean",
+            "description": "沒有任何 insufficient 品項時為 true"
+          },
+          "lines": {
+            "type": "array",
+            "description": "順序與請求相同",
+            "items": {
+              "$ref": "#/components/schemas/StockCheckLine"
+            }
+          }
+        }
+      },
+      "ReturnOrderLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "product_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "box_damaged",
+              "quality_defect",
+              "oversent",
+              "other",
+              "resellable",
+              "packaging_defect",
+              "scrap"
+            ],
+            "description": "退供應商：外箱破損、品質不良、供應商多送、其他；客戶退回（檢驗結果）：可再售、包裝瑕疵、報廢。"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "deducted",
+              "direct",
+              "restock",
+              "return_to_supplier",
+              "scrap"
+            ],
+            "description": "由 reason 與原進貨單點收品況推得：deducted 已扣庫存；direct 未入帳直接退回（不動庫存），用於 oversent 及點收為 item_damaged 的品項；restock 可再售回儲位並回沖庫存；return_to_supplier 包裝瑕疵轉退供應商、scrap 報廢，兩者都不動庫存。"
+          },
+          "location_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "location_code": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "折讓（退供應商）或退款（客戶退回）金額，新臺幣整數元。"
+          },
+          "stock_delta": {
+            "type": "string",
+            "pattern": "^-?[0-9]+$",
+            "description": "此品項對庫存的增減；扣庫存為負、回沖為正、未動庫存為 0。"
+          },
+          "stock_after": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          }
+        },
+        "required": [
+          "id",
+          "product_id",
+          "sku",
+          "name",
+          "quantity",
+          "reason",
+          "disposition",
+          "location_id",
+          "location_code",
+          "amount",
+          "stock_delta",
+          "stock_after"
+        ]
+      },
+      "ReturnOrder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string",
+            "description": "退供應商 RTV-YYYYMMDD-NNNN；客戶退回 RMA-YYYYMMDD-NNNN（台北日期）。"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "supplier",
+              "customer"
+            ]
+          },
+          "supplier_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "supplier_name": {
+            "type": "string"
+          },
+          "receipt_order_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "format": "int64"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "receipt_order_number": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "original_reference": {
+            "type": "string"
+          },
+          "original_shipped_on": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "over_trial_period": {
+            "type": "boolean",
+            "description": "出貨日起算超過 7 天（以台北日期計）。"
+          },
+          "late_refund_reason": {
+            "type": "string"
+          },
+          "pickup_method": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "line_count": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "total_quantity": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "total_amount": {
+            "type": "string",
+            "pattern": "^[0-9]+$"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReturnOrderLine"
+            },
+            "description": "僅單筆查詢與建立回應含明細。"
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "kind",
+          "supplier_id",
+          "supplier_name",
+          "receipt_order_id",
+          "receipt_order_number",
+          "customer_name",
+          "original_reference",
+          "original_shipped_on",
+          "over_trial_period",
+          "late_refund_reason",
+          "pickup_method",
+          "note",
+          "created_at",
+          "line_count",
+          "total_quantity",
+          "total_amount"
+        ]
+      },
+      "ReturnCounts": {
+        "type": "object",
+        "properties": {
+          "all": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "supplier": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "customer": {
+            "type": "integer",
+            "format": "int64"
+          }
+        },
+        "required": [
+          "all",
+          "supplier",
+          "customer"
+        ]
+      },
+      "ReturnInput": {
+        "type": "object",
+        "description": "kind=supplier：需 supplier_id，可選 receipt_order_id（須為同供應商、已點收的入庫單，品項須在該單內，oversent 以外的累計退貨量不得超過原單已點收數量；退回點收時已損壞的商品請務必指定，才不會扣到良品庫存）；不得帶客戶欄位。kind=customer：需 customer_name，不得帶 supplier_id／receipt_order_id；original_shipped_on 超過 7 天時必須填 late_refund_reason。",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "supplier",
+              "customer"
+            ]
+          },
+          "supplier_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "receipt_order_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "customer_name": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "original_reference": {
+            "type": "string",
+            "maxLength": 64
+          },
+          "original_shipped_on": {
+            "type": "string",
+            "format": "date"
+          },
+          "late_refund_reason": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "pickup_method": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "description": "商品不可重複；依商品識別碼正規化後比對冪等內容。",
+            "items": {
+              "type": "object",
+              "properties": {
+                "product_id": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 1000000
+                },
+                "reason": {
+                  "type": "string",
+                  "enum": [
+                    "box_damaged",
+                    "quality_defect",
+                    "oversent",
+                    "other",
+                    "resellable",
+                    "packaging_defect",
+                    "scrap"
+                  ],
+                  "description": "退供應商：外箱破損、品質不良、供應商多送、其他；客戶退回（檢驗結果）：可再售、包裝瑕疵、報廢。"
+                },
+                "location_id": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "儲位；reason=resellable 時必填。"
+                },
+                "amount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 100000000,
+                  "default": 0
+                }
+              },
+              "required": [
+                "product_id",
+                "quantity",
+                "reason"
+              ]
+            }
+          }
+        },
+        "required": [
+          "kind",
+          "lines"
+        ]
+      },
+      "ScrapReason": {
+        "type": "string",
+        "enum": [
+          "expired",
+          "dropped",
+          "box_damaged",
+          "package_leak",
+          "quality_defect",
+          "customer_return"
+        ],
+        "description": "報廢原因代碼：過期、摔破、外箱破損、包裝漏、品質不良、客退報廢。清單照設計稿，待本人確認（ERP-S047）。"
+      },
+      "ScrapInput": {
+        "type": "object",
+        "required": [
+          "product_id",
+          "quantity",
+          "reason"
+        ],
+        "properties": {
+          "product_id": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ScrapReason"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "description": "備註，前後空白會被去除。"
+          }
+        }
+      },
+      "Scrap": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "user_id",
+          "product_id",
+          "product_sku",
+          "product_name",
+          "quantity",
+          "reason",
+          "note",
+          "stock_after",
+          "created_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "number": {
+            "type": "string",
+            "pattern": "^SC-[0-9]{6,}$"
+          },
+          "user_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "product_id": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "product_sku": {
+            "type": "string"
+          },
+          "product_name": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/ScrapReason"
+          },
+          "note": {
+            "type": "string"
+          },
+          "stock_after": {
+            "type": "string",
+            "pattern": "^[0-9]+$",
+            "description": "報廢後庫存。"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "StocktakeInput": {
+        "type": "object",
+        "required": [
+          "location_id",
+          "product_ids"
+        ],
+        "properties": {
+          "location_id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "product_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "uniqueItems": true,
+            "items": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "StocktakeCountInput": {
+        "type": "object",
+        "properties": {
+          "counted_quantity": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1000000
+          },
+          "missing": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "description": "counted_quantity 與 missing=true 二擇一。"
+      },
+      "StocktakeReviewInput": {
+        "type": "object",
+        "properties": {
+          "comment": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "StocktakeCounts": {
+        "type": "object",
+        "required": [
+          "all",
+          "counting",
+          "submitted",
+          "approved",
+          "rejected"
+        ],
+        "properties": {
+          "all": {
+            "type": "integer"
+          },
+          "counting": {
+            "type": "integer"
+          },
+          "submitted": {
+            "type": "integer"
+          },
+          "approved": {
+            "type": "integer"
+          },
+          "rejected": {
+            "type": "integer"
+          }
+        }
+      },
+      "StocktakeLine": {
+        "type": "object",
+        "required": [
+          "id",
+          "product_id",
+          "sku",
+          "name",
+          "counted_quantity",
+          "missing",
+          "system_quantity",
+          "difference",
+          "stock_after",
+          "needs_recount"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "product_id": {
+            "type": "integer"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "counted_quantity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?[0-9]+$",
+            "description": "實盤數量；未盤或找不到為 null"
+          },
+          "missing": {
+            "type": "boolean",
+            "description": "找不到這項"
+          },
+          "system_quantity": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?[0-9]+$",
+            "description": "點數當下的帳上庫存；盤點中為 null"
+          },
+          "difference": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?[0-9]+$",
+            "description": "實盤減系統；盤點中或找不到為 null"
+          },
+          "stock_after": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^-?[0-9]+$",
+            "description": "覆核通過後的庫存；未核准或找不到為 null"
+          },
+          "needs_recount": {
+            "type": "boolean",
+            "description": "盤點中，且點數後帳上庫存有變動，須重新盤點才能送出；不透露數量"
+          }
+        }
+      },
+      "Stocktake": {
+        "type": "object",
+        "required": [
+          "id",
+          "number",
+          "location_id",
+          "location_code",
+          "status",
+          "note",
+          "created_by",
+          "created_at",
+          "submitted_by",
+          "submitted_at",
+          "reviewed_by",
+          "reviewed_at",
+          "review_comment",
+          "line_count",
+          "counted_count",
+          "difference_count"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "number": {
+            "type": "string",
+            "description": "CNT-YYYYMMDD-流水（臺北時間）"
+          },
+          "location_id": {
+            "type": "integer"
+          },
+          "location_code": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "counting",
+              "submitted",
+              "approved",
+              "rejected"
+            ],
+            "description": "盤點中、待覆核、已核准、已退回"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_by": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submitted_by": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "submitted_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "reviewed_by": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "review_comment": {
+            "type": "string"
+          },
+          "line_count": {
+            "type": "integer"
+          },
+          "counted_count": {
+            "type": "integer",
+            "description": "已填數量或標記找不到的品項數"
+          },
+          "difference_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "與系統不同（含找不到）的品項數；盤點中為 null"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StocktakeLine"
+            },
+            "description": "僅明細與寫入 API 回傳"
           }
         }
       }
