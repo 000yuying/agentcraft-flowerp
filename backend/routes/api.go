@@ -15,9 +15,17 @@ import (
 	"app/handlers/purchaseordersubmissions"
 	"app/handlers/receiptbatches"
 	"app/handlers/receiptorders"
+	"app/handlers/returnorders"
 	"app/handlers/roles"
+	"app/handlers/scraps"
 	"app/handlers/sessions"
 	"app/handlers/similarsuppliers"
+	"app/handlers/stockchecks"
+	"app/handlers/stocktakeapprovals"
+	"app/handlers/stocktakecounts"
+	"app/handlers/stocktakerejections"
+	"app/handlers/stocktakes"
+	"app/handlers/stocktakesubmissions"
 	"app/handlers/suppliers"
 	"app/models"
 	"app/support/permissions"
@@ -64,6 +72,20 @@ func API(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Via(inventory.User), can(permissions.Members, permissions.View)).Get("/members", members.Index)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Members, permissions.Edit)).Put("/members/{id}/role", memberroles.Update)
 	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Members, permissions.Edit)).Put("/members/{id}/status", memberstatuses.Update)
+	route.Middleware(auth.Via(inventory.User), can(permissions.Inventory, permissions.View)).Post("/stock-checks", stockchecks.Store)
+	route.Middleware(auth.Via(inventory.User), can(permissions.Returns, permissions.View)).Get("/return-orders", returnorders.Index)
+	route.Middleware(auth.Via(inventory.User), can(permissions.Returns, permissions.View)).Get("/return-orders/{id}", returnorders.Show)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Returns, permissions.Edit)).Post("/return-orders", returnorders.Store)
+	route.Middleware(auth.Via(inventory.User), can(permissions.Scraps, permissions.View)).Get("/scraps", scraps.Index)
+	route.Middleware(auth.Via(inventory.User), can(permissions.Scraps, permissions.View)).Get("/scraps/{id}", scraps.Show)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Scraps, permissions.Edit)).Post("/scraps", scraps.Store)
+	route.Middleware(auth.Via(inventory.User), can(permissions.Stocktakes, permissions.View)).Get("/stocktakes", stocktakes.Index)
+	route.Middleware(auth.Via(inventory.User), can(permissions.Stocktakes, permissions.View)).Get("/stocktakes/{id}", stocktakes.Show)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Stocktakes, permissions.Edit)).Post("/stocktakes", stocktakes.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Stocktakes, permissions.Edit)).Put("/stocktakes/{id}/lines/{line}", stocktakecounts.Update)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Stocktakes, permissions.Edit)).Post("/stocktakes/{id}/submission", stocktakesubmissions.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Stocktakes, permissions.Approve)).Post("/stocktakes/{id}/approval", stocktakeapprovals.Store)
+	route.Middleware(auth.Via(inventory.User), web.MiddlewareFunc(writesPerIP), can(permissions.Stocktakes, permissions.Approve)).Post("/stocktakes/{id}/rejection", stocktakerejections.Store)
 }
 
 // WritesPerIPPerMinute 限制每個訪客 IP 的登入後寫入次數。框架對已登入者依 user ID 計數，
@@ -93,7 +115,7 @@ func deniedCode(feature permissions.Feature, action permissions.Action) string {
 	switch {
 	case action == permissions.View:
 		return "permission_denied"
-	case feature == permissions.Receipts:
+	case feature == permissions.Receipts, feature == permissions.Returns:
 		return "receipt_forbidden"
 	case feature == permissions.PurchaseOrders && action == permissions.Approve:
 		return "approval_forbidden"
@@ -101,6 +123,10 @@ func deniedCode(feature permissions.Feature, action permissions.Action) string {
 		return "purchase_forbidden"
 	case feature == permissions.Suppliers:
 		return "supplier_forbidden"
+	case feature == permissions.Scraps:
+		return "scrap_forbidden"
+	case feature == permissions.Stocktakes:
+		return "stocktake_forbidden"
 	}
 	return "permission_denied"
 }

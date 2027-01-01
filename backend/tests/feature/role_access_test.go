@@ -25,6 +25,7 @@ var roleAccess = map[string]string{
 	"GET /api/inventory-overview":               "主採收揀會入檢",
 	"GET /api/products":                         "主採收揀會入檢",
 	"GET /api/storage-locations":                "主採收揀會入檢",
+	"POST /api/stock-checks":                    "主採收揀會入檢",
 	"GET /api/dashboard":                        "主會入檢",
 	"POST /api/receipts":                        "主收入",
 	"GET /api/receipt-orders":                   "主採收會入檢",
@@ -46,6 +47,19 @@ var roleAccess = map[string]string{
 	"POST /api/purchase-orders/{id}/submission": "主採入",
 	"POST /api/purchase-orders/{id}/approval":   "主",
 	"POST /api/purchase-orders/{id}/rejection":  "主",
+	"GET /api/return-orders":                    "主採收出會入檢",
+	"GET /api/return-orders/{id}":               "主採收出會入檢",
+	"POST /api/return-orders":                   "主採收入",
+	"GET /api/scraps":                           "主採收揀出會入檢",
+	"GET /api/scraps/{id}":                      "主採收揀出會入檢",
+	"POST /api/scraps":                          "主收揀出入",
+	"GET /api/stocktakes":                       "主入檢",
+	"GET /api/stocktakes/{id}":                  "主入檢",
+	"POST /api/stocktakes":                      "主入",
+	"PUT /api/stocktakes/{id}/lines/{line}":     "主入",
+	"POST /api/stocktakes/{id}/submission":      "主入",
+	"POST /api/stocktakes/{id}/approval":        "主",
+	"POST /api/stocktakes/{id}/rejection":       "主",
 	"GET /api/roles":                            "主管",
 	"GET /api/members":                          "主管",
 	"PUT /api/members/{id}/role":                "主管",
@@ -89,6 +103,7 @@ func TestWritesRecheckPermissionInTransaction(t *testing.T) {
 	client := tests.New(t)
 	ctx := client.Context()
 	const missing, key = int64(999999), "recheck-key-001"
+	review := actions.ReviewInput{}
 	writes := map[string]struct {
 		allowed string
 		denied  error
@@ -122,8 +137,36 @@ func TestWritesRecheckPermissionInTransaction(t *testing.T) {
 			_, err := actions.UpdateSupplier(ctx, actor, missing, actions.SupplierUpdate{SupplierInput: actions.SupplierInput{Name: "合成供應商", TaxID: "12345678", Phone: "02-0000-0000", PaymentTerms: "cod", Status: "active"}, Revision: 1})
 			return err
 		}},
+		"登記退貨": {"主採收入", actions.ErrReceiptForbidden, func(ctx context.Context, actor int64) error {
+			_, err := actions.CreateReturnOrder(ctx, actor, key, actions.ReturnInput{})
+			return err
+		}},
+		"登記報廢": {"主收揀出入", actions.ErrScrapForbidden, func(ctx context.Context, actor int64) error {
+			_, err := actions.RegisterScrap(ctx, actor, key, actions.ScrapInput{ProductID: missing, Quantity: 1, Reason: "dropped"})
+			return err
+		}},
 		"分批收貨": {"主收入", actions.ErrReceiptForbidden, func(ctx context.Context, actor int64) error {
 			_, err := actions.ReceiveBatch(ctx, actor, missing, key, actions.ReceiveInput{})
+			return err
+		}},
+		"建立盤點": {"主入", actions.ErrStocktakeForbidden, func(ctx context.Context, actor int64) error {
+			_, err := actions.CreateStocktake(ctx, actor, key, actions.StocktakeInput{})
+			return err
+		}},
+		"填寫盤點": {"主入", actions.ErrStocktakeForbidden, func(ctx context.Context, actor int64) error {
+			_, err := actions.RecordCount(ctx, actor, missing, 1, actions.CountInput{Missing: true})
+			return err
+		}},
+		"送出盤點": {"主入", actions.ErrStocktakeForbidden, func(ctx context.Context, actor int64) error {
+			_, err := actions.SubmitStocktake(ctx, actor, missing)
+			return err
+		}},
+		"覆核盤點": {"主", actions.ErrStocktakeForbidden, func(ctx context.Context, actor int64) error {
+			_, err := actions.ApproveStocktake(ctx, actor, missing, review)
+			return err
+		}},
+		"退回盤點": {"主", actions.ErrStocktakeForbidden, func(ctx context.Context, actor int64) error {
+			_, err := actions.RejectStocktake(ctx, actor, missing, review)
 			return err
 		}},
 	}
@@ -149,26 +192,31 @@ func TestWritesRecheckPermissionInTransaction(t *testing.T) {
 
 // 倉管主任同時能建立與核准，仍不能處理自己的單；由另一位倉管主任處理則可以。
 func TestManagerCannotDecideOwnDocuments(t *testing.T) {
-	f := newPurchaseFixture(t)
-	first := roleUser(t, f.client, "manager")
-	own, other := f.client.ActingAs(&first), f.approver
+	e := stocktakeFixture(t)
+	first := roleUser(t, e.client, "manager")
+	own, other := e.client.ActingAs(&first), e.client.ActingAs(&e.reviewer)
 
-	supplier, err := db.SelectOne[struct{ ID int64 }](f.client.Context(), "insert into suppliers(code,name) values ('OWN-SUP','合成供應商') returning id")
-	if err != nil {
-		t.Fatal(err)
-	}
-	product, err := db.SelectOne[struct{ ID int64 }](f.client.Context(), "select min(id) as id from products")
+	supplier, err := db.SelectOne[struct{ ID int64 }](e.ctx, "insert into suppliers(code,name) values ('OWN-SUP','合成供應商') returning id")
 	if err != nil {
 		t.Fatal(err)
 	}
 	price := int64(100)
-	order := own.WithHeader("Idempotency-Key", "own-order-001").PostJSON("/api/purchase-orders", actions.PurchaseOrderInput{SupplierID: supplier.ID, Lines: []actions.PurchaseLineInput{{ProductID: product.ID, Quantity: 1, UnitPrice: &price}}}).AssertOK().JSON[purchaseResponse]().Data
+	order := own.WithHeader("Idempotency-Key", "own-order-001").PostJSON("/api/purchase-orders", actions.PurchaseOrderInput{SupplierID: supplier.ID, Lines: []actions.PurchaseLineInput{{ProductID: e.products[0], Quantity: 1, UnitPrice: &price}}}).AssertOK().JSON[purchaseResponse]().Data
 	order = own.PostJSON(purchasePath(order, "submission"), actions.PurchaseDecision{Revision: order.Revision}).AssertOK().JSON[purchaseResponse]().Data
 	decision := actions.PurchaseDecision{Revision: order.Revision, Reason: "other"}
 	for _, action := range []string{"approval", "rejection"} {
 		own.PostJSON(purchasePath(order, action), decision).AssertStatus(403).AssertJSONPath("message", "self_approval")
 	}
 	other.PostJSON(purchasePath(order, "approval"), decision).AssertOK()
+
+	e.counter = first
+	stocktake := e.countAll(t, e.create(t, "own-count-001"), []*int64{quantity(9), quantity(20), quantity(30)})
+	path := fmt.Sprintf("/api/stocktakes/%d", stocktake.ID)
+	own.PostJSON(path+"/submission", map[string]any{}).AssertOK()
+	for _, action := range []string{"/approval", "/rejection"} {
+		own.PostJSON(path+action, map[string]any{}).AssertStatus(403).AssertJSONPath("message", "stocktake_self_review")
+	}
+	other.PostJSON(path+"/approval", map[string]any{}).AssertOK()
 }
 
 // 模擬已合併 #30 的資料庫：升級後入庫員與檢視者能做的事照舊，逐一帳號設定的核准資格失效而不是換成職位。
@@ -212,14 +260,14 @@ func TestUpgradeFromPersonalApproversKeepsExistingAccess(t *testing.T) {
 	}
 }
 
-// 示範站：用重置建立的共用帳號走完採購核准；再重置後單據清空、帳號與職位復原。
+// 示範站：用重置建立的共用帳號走完採購核准與盤點覆核；再重置後單據清空、帳號與職位復原。
 func TestDemoAccountsCompleteApprovalFlows(t *testing.T) {
 	password := rand.Text()
 	t.Setenv("FLOWERP_DEMO_PASSWORD", password)
 	client := tests.New(t, laraveltest.Env(map[string]string{"DATABASE_URL": demoDatabaseURL(t), "FLOWERP_DEMO_MODE": "true"}))
 	for round := range 2 {
 		client.Command("inventory:demo-reset").AssertSuccessful()
-		for _, table := range []string{"purchase_orders", "member_changes"} {
+		for _, table := range []string{"purchase_orders", "stocktakes", "member_changes"} {
 			client.AssertDatabaseCount(table, 0)
 		}
 		login := func(role string) *laraveltest.Client {
@@ -229,8 +277,8 @@ func TestDemoAccountsCompleteApprovalFlows(t *testing.T) {
 			visitor.PostJSON("/api/session", map[string]any{"email": role + "@test.com", "password": password}).AssertOK().AssertJSONPathWhere("token", func(value string) bool { token = value; return true })
 			return visitor.WithToken(token).WithHeader("Idempotency-Key", "demo-flow-key-001")
 		}
-		purchaser, manager := login("purchaser"), login("manager")
-		data, err := db.SelectOne[struct{ Product, Supplier int64 }](client.Context(), "select (select min(id) from products) as product,(select min(id) from suppliers) as supplier")
+		purchaser, manager, operator := login("purchaser"), login("manager"), login("operator")
+		data, err := db.SelectOne[struct{ Product, Supplier, Location int64 }](client.Context(), "select (select min(id) from products) as product,(select min(id) from suppliers) as supplier,(select min(id) from storage_locations) as location")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -240,6 +288,16 @@ func TestDemoAccountsCompleteApprovalFlows(t *testing.T) {
 		decision := actions.PurchaseDecision{Revision: order.Revision}
 		purchaser.PostJSON(purchasePath(order, "approval"), decision).AssertStatus(403).AssertJSONPath("message", "approval_forbidden")
 		manager.PostJSON(purchasePath(order, "approval"), decision).AssertOK()
+
+		stocktake := operator.PostJSON("/api/stocktakes", actions.StocktakeInput{LocationID: data.Location, ProductIDs: []int64{data.Product}}).AssertOK().JSON[struct {
+			Data actions.Stocktake `json:"data"`
+		}]().Data
+		path := fmt.Sprintf("/api/stocktakes/%d", stocktake.ID)
+		operator.PutJSON(fmt.Sprintf("%s/lines/%d", path, stocktake.Lines[0].ID), map[string]any{"counted_quantity": 7}).AssertOK()
+		operator.PostJSON(path+"/submission", map[string]any{}).AssertOK()
+		operator.PostJSON(path+"/approval", map[string]any{}).AssertStatus(403).AssertJSONPath("message", "stocktake_forbidden")
+		manager.PostJSON(path+"/approval", map[string]any{}).AssertOK()
+		client.AssertDatabaseHas("products", db.Values{"id": data.Product, "stock": 7})
 
 		// 共用帳號不能被訪客改掉，否則其他人在下次重置前都走不完流程。
 		shared, err := db.SelectOne[models.User](client.Context(), "select * from users where email='purchaser@test.com'")
