@@ -2,7 +2,8 @@
 import ListSkeleton from '../components/ListSkeleton.vue';
 import UiState from '../components/ui/UiState.vue';
 import {computed,ref,watch} from 'vue';
-import {api} from '../workspace';
+import {api,can} from '../workspace';
+import {groupBySupplier} from '../lib/purchases';
 import {ApiError,type InventoryOverviewResponse} from '../api';
 import {formatNumber as fmt} from '../lib/inventory';
 import {createOverviewLoader,searchOverview,selectedQuantity,type StockFilter} from '../lib/overview';
@@ -11,6 +12,7 @@ const search=ref(props.query),filter=ref<StockFilter>(props.low?'low':'all'),pag
 const result=ref<InventoryOverviewResponse|null>(null),loading=ref(false),error=ref(''),selected=ref<number[]>([]);
 const rows=computed(()=>searchOverview(result.value?.data??[],search.value));
 const quantity=computed(()=>selectedQuantity(result.value?.data??[],selected.value));
+const groups=computed(()=>groupBySupplier((result.value?.data??[]).filter(p=>selected.value.includes(p.id))));
 const load=createOverviewLoader(path=>api<InventoryOverviewResponse>(path));
 async function reload(){selected.value=[];await load(filter.value,page.value,(data,failure)=>{
  result.value=data;loading.value=!data&&!failure;
@@ -46,8 +48,8 @@ void reload();
 
    <div class="row between"><button :disabled="page<=1" @click="page--;reload()">上一頁</button><span>第 {{page}} 頁</span><button :disabled="page*result.pagination.per_page>=result.pagination.total||page>=1000000" @click="page++;reload()">下一頁</button></div>
   </template>
-  <aside v-if="selected.length" class="overview-selection" aria-label="已選取商品"><strong>已選 {{selected.length}} 項 · 共 {{fmt(quantity)}} 件</strong><button @click="selected=[]">取消選取</button><button disabled aria-describedby="purchase-unavailable">建立採購單草稿</button></aside>
-  <p id="purchase-unavailable" class="small muted">採購單草稿功能尚未提供，目前僅能選取查看建議補貨總量，不會建立採購單。</p>
+  <aside v-if="selected.length" class="overview-selection" aria-label="已選取商品"><strong>已選 {{selected.length}} 項 · 共 {{fmt(quantity)}} 件</strong><button @click="selected=[]">取消選取</button><template v-if="can('purchase_orders.edit')"><a v-for="g in groups" :key="g.href" class="button primary" :href="g.href">{{groups.length>1?`${g.name}：採購 ${g.count} 項`:'建立採購單'}}</a></template></aside>
+  <p v-if="can('purchase_orders.edit')" class="small muted">勾選商品就能建立採購單，數量會帶入建議補貨量；不同供應商會分成不同採購單。</p>
  </section>
 </template>
 <style scoped>
@@ -55,5 +57,5 @@ void reload();
 .overview-check{display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;cursor:pointer}.overview-check input{width:22px;height:22px;margin:0;accent-color:var(--ac-brand-ink)}
 .overview-selected{background:var(--ac-selected)}.overview-selection{position:sticky;bottom:12px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:16px;border:1px solid var(--ac-border-strong);border-radius:var(--ac-radius-card);background:var(--ac-bg);box-shadow:var(--ac-shadow-2)}
 .overview button{min-height:44px}.overview td{overflow-wrap:anywhere}.overview-selection strong{margin-right:auto}
-@media(max-width:767px){.overview-toolbar{align-items:stretch;flex-direction:column}.overview-selection{position:static}.overview .inventory-results td{grid-column:auto;grid-row:auto;justify-content:flex-start}.overview .inventory-results td:nth-child(2){grid-column:1 / -1;grid-row:1}.overview .inventory-results td:nth-child(2) strong{width:100%}.overview-selection button{width:100%}}
+@media(max-width:767px){.overview-toolbar{align-items:stretch;flex-direction:column}.overview-selection{position:static}.overview .inventory-results td{grid-column:auto;grid-row:auto;justify-content:flex-start}.overview .inventory-results td:nth-child(2){grid-column:1 / -1;grid-row:1}.overview .inventory-results td:nth-child(2) strong{width:100%}.overview-selection button,.overview-selection .button{width:100%}}
 </style>

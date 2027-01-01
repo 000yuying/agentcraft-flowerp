@@ -2,7 +2,7 @@ import {test,expect} from '@playwright/test';
 for(const theme of ['light','dark'])test(`${theme} 列表骨架、空狀態、失敗重試與離線提示`,async({page,context})=>{
  await page.addInitScript(theme=>{
   localStorage.setItem('flowerp.theme',theme);
-  sessionStorage.setItem('flowerp.session',JSON.stringify({token:'test-only',expires_at:'2099-01-01T00:00:00Z',user:{id:1,name:'測試',role:'operator'}}));
+  sessionStorage.setItem('flowerp.session',JSON.stringify({token:'test-only',expires_at:'2099-01-01T00:00:00Z',user:{id:1,name:'測試',role:'operator',role_name:'入庫員'},permissions:['inventory.view','suppliers.view','receipts.view','receipts.edit','dashboard.view']}));
  },theme);
  let failure=false;
  let release:()=>void=()=>{};
@@ -49,7 +49,7 @@ for(const theme of ['light','dark'])test(`${theme} 列表骨架、空狀態、�
 
 test('初始資料失敗只擋依賴它的頁面，重新載入後恢復',async({page})=>{
  await page.addInitScript(()=>{
-  sessionStorage.setItem('flowerp.session',JSON.stringify({token:'test-only',expires_at:'2099-01-01T00:00:00Z',user:{id:1,name:'測試',role:'operator'}}));
+  sessionStorage.setItem('flowerp.session',JSON.stringify({token:'test-only',expires_at:'2099-01-01T00:00:00Z',user:{id:1,name:'測試',role:'operator',role_name:'入庫員'},permissions:['inventory.view','suppliers.view','receipts.view','receipts.edit','dashboard.view']}));
  });
  let failure=true,expired=false;
  const order={id:7,number:'RO-TEST-7',supplier_id:1,supplier_name:'測試供應商',supplier_reference:'',note:'',status:'received',created_at:'2026-12-21T00:00:00Z',received_at:null,line_count:0,expected_quantity:'0',received_quantity:'0',lines:[]};

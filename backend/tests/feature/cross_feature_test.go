@@ -116,7 +116,7 @@ func TestDemoResetClearsEveryDependentTable(t *testing.T) {
 	for range 2 {
 		client.Command("inventory:demo-reset").AssertSuccessful().AssertOutputContains("商品 42 筆、入庫單 120 筆、示範帳號 9 個")
 	}
-	seeded := []string{"users", "products", "suppliers", "storage_locations", "receipt_orders", "receipt_order_lines", "receipt_order_batches", "receipt_order_batch_lines", "stock_receipts"}
+	seeded := []string{"users", "products", "suppliers", "supplier_products", "storage_locations", "receipt_orders", "receipt_order_lines", "receipt_order_batches", "receipt_order_batch_lines", "stock_receipts"}
 	for _, table := range tables {
 		if left := count(table.Name); !slices.Contains(seeded, table.Name) && left != 0 {
 			t.Errorf("重置後 %s 仍有 %d 筆訪客資料", table.Name, left)
@@ -124,6 +124,7 @@ func TestDemoResetClearsEveryDependentTable(t *testing.T) {
 	}
 	client.AssertDatabaseCount("users", 10)
 	client.AssertDatabaseMissing("suppliers", db.Values{"id": supplier.ID})
+	client.AssertDatabaseMissing("supplier_products", db.Values{"supplier_id": supplier.ID})
 }
 
 type movementPool struct {

@@ -220,6 +220,10 @@ ERP-S039 審查修正（2026-12-23）：登入改在同一交易鎖住帳號、�
 
 - 狀態：自動測試通過，等待本人驗收。
 
+## ERP-S032 採購單前端（2026-12-25）
+
+`feat/ERP-S032-purchase-orders-frontend` 完成「缺貨 → 採購單 → 主管核准或退回 → 預計入庫單」的畫面。前端改用後端權限決定顯示內容，只查目前職位看得到的資料。順手修正 5 項原本就失敗的瀏覽器測試。自動測試通過，尚未人工驗收。詳見 [ERP-S032](ai/ERP-S032.md)。
+
 ## ERP-S049 後端：負庫存擋下（2026-12-22）
 
 `feat/ERP-S049-negative-stock-guard` 盤點所有改動 `products.stock` 的路徑：develop 目前只有入庫（`POST /api/receipts`、`POST /api/receipt-orders/{id}/receive`）與示範資料指令，沒有任何扣庫存的 API；資料庫在建立資料表時就有 `products.stock >= 0` CHECK。本次新增共用扣庫存防線 `actions.IssueStock`（依商品 ID 順序 `for update` 鎖定、任一品項不足整張擋下、不扣任何品項）與唯讀預覽 `POST /api/stock-checks`（回每個品項帳上可用、本次數量、扣完後、`ok／low_stock／insufficient`），OpenAPI 只追加一個路徑與三個 schema。不需新 migration，示範資料重建後最低庫存為 0。
